@@ -1,5 +1,5 @@
 # Modellen
-
+/// Nog te bewerken
 ## Model 1: Stationary Markov Chain
 
 * Historische overgangskansen worden verondersteld constant te blijven over de tijd.
