@@ -1,0 +1,105 @@
+"""Data laden, tabellen en foutmaten voor de app, zonder Streamlit."""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from markov_chain.data_preparation import lees_crebotabel, prepare_student_data
+from markov_chain.hierarchisch_model import VARIANTEN, prepare_hierarchy
+from markov_chain.markov_preparation import prepare_markov_data
+
+MODELS = {
+    "regressie": "Lineaire regressie",
+    "exponential_smoothing": "Exponential smoothing",
+    "stationair": "Stationair",
+    "gewogen_stationair": "Gewogen gemiddelde",
+    "laatste_jaar": "Laatste jaar",
+    "moving_average": "Moving average (3)",
+}
+LABELS = {
+    "M1": "M1 – Instelling",
+    "M2": "M2 – Niveau × jaar",
+    "M3": "M3 – College × jaar",
+    "M4": "M4 – College × niveau × jaar",
+}
+
+
+def laad_studentdata(pad: Path) -> pd.DataFrame:
+    """Lees een bronexport en bewerk die tot de invoer van het model."""
+    ruw = pd.read_csv(pad, low_memory=False)
+    return prepare_hierarchy(prepare_markov_data(prepare_student_data(ruw, lees_crebotabel())))
+
+
+def history(df: pd.DataFrame, years: list[int]) -> pd.DataFrame:
+    """Werkelijke aantallen per studiejaar; uitstroom telt bij het jaar na vertrek."""
+    h = (
+        df.groupby("studiejaar")
+        .agg(
+            Instroom=("instroom", "sum"),
+            Doorstroom=("doorstroom", "sum"),
+            Totaal=("student_id", "size"),
+        )
+        .reindex(years, fill_value=0)
+    )
+    h["Uitstroom"] = (
+        df.groupby("studiejaar")
+        .uitstroom.sum()
+        .rename(index=lambda y: y + 1)
+        .reindex(years, fill_value=0)
+    )
+    h.loc[years[0], "Uitstroom"] = np.nan
+    return h.rename_axis("Studiejaar").reset_index()
+
+
+def forecast_table(
+    f: pd.DataFrame, e: pd.DataFrame, group: list[str] | None = None
+) -> pd.DataFrame:
+    """Voorspelde aantallen en uitstroom per studiejaar, eventueel per groep."""
+    keys = ["Studiejaar"] + (group or [])
+    return (
+        f.groupby(keys)[["Totaal", "Instroom", "Doorstroom"]]
+        .sum()
+        .join(e.groupby(keys).Uitstroom.sum(), how="outer")
+        .fillna(0)
+        .reset_index()
+    )
+
+
+def groups(variant: str) -> dict[str, list[str]]:
+    """Rapportageniveaus die bij een statusindeling passen."""
+    g = {"Instelling": []}
+    for c in ["college", "niveau"]:
+        if c in VARIANTEN[variant]:
+            g[c.capitalize()] = [c]
+    if {"college", "niveau"}.issubset(VARIANTEN[variant]):
+        g["College × niveau"] = ["college", "niveau"]
+    return g
+
+
+def metrics(d: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
+    """Foutmaten (MAE, RMSE, MAPE, WAPE e.d.) per combinatie van ``keys``."""
+    rows = []
+    for k, g in d.groupby(keys):
+        e = g.Verschil
+        k = k if isinstance(k, tuple) else (k,)
+        werkelijk = g.Werkelijk.sum()
+        voorspeld = g.Voorspeld.sum()
+        mse = (e**2).mean()
+        rows.append(
+            dict(zip(keys, k))
+            | {
+                "Werkelijk": werkelijk,
+                "Voorspeld": voorspeld,
+                "Verschil": e.sum(),
+                "Absoluut totaalverschil": abs(e.sum()),
+                "Verschil %": 100 * e.sum() / werkelijk if werkelijk else np.nan,
+                "Som absolute fouten": e.abs().sum(),
+                "MAE": e.abs().mean(),
+                "MSE": mse,
+                "RMSE": np.sqrt(mse),
+                "MAPE": g["Fout %"].abs().mean(),
+                "WAPE": 100 * e.abs().sum() / werkelijk if werkelijk else np.nan,
+            }
+        )
+    return pd.DataFrame(rows)

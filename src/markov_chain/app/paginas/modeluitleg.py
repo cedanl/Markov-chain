@@ -1,7 +1,10 @@
-from dashboard_utils import *
-df,years,train,test,model,horizon,variant=setup('Modeluitleg')
-st.title('Modeluitleg')
-st.markdown('''### Definities
+import streamlit as st
+
+from markov_chain.app.ui import setup
+
+df, years, train, test, model, horizon, variant = setup()
+st.title("Modeluitleg")
+st.markdown("""### Definities
 - **Instroom:** eerste waarneming of terugkeer na een onderbreking.
 - **Doorstroom:** aanwezig in twee opeenvolgende studiejaren.
 - **Uitstroom:** niet meer aanwezig in het volgende studiejaar binnen de instelling. Toegerekend aan het college en niveau van herkomst.
@@ -32,4 +35,4 @@ Training gebruikt uitsluitend overgangen binnen de trainingsperiode. De voorspel
 Bij correctie van 3% krijgt overgang 2020 → 2021 gewicht 1,03 en 2021 → 2022 gewicht 0,97. Andere jaren houden gewicht 1. Historische aantallen veranderen niet. Bij Laatste jaar heeft de correctie meestal geen effect; een uniforme weging van één matrix valt weg bij normalisatie.
 
 ### Foutmaten en beperkingen
-MAE is de gemiddelde absolute fout, MSE de gemiddelde kwadratische fout, RMSE de wortel daarvan, MAPE de gemiddelde absolute procentuele fout (zonder werkelijke nullen), WAPE de som absolute fouten gedeeld door de som werkelijke aantallen. De gekozen rapportagegroepen en jaren bepalen de waarnemingen. Kleine groepen kunnen instabiele kansen hebben; lege rijen krijgen een behoudstatus. De eerste waarneming kan een bestaande student zijn. Geen diplomaverdeling, onzekerheidsintervallen of onafhankelijke instroomvalidatie. Coronagewichten zijn aannames, geen bewezen correcties.''')
+MAE is de gemiddelde absolute fout, MSE de gemiddelde kwadratische fout, RMSE de wortel daarvan, MAPE de gemiddelde absolute procentuele fout (zonder werkelijke nullen), WAPE de som absolute fouten gedeeld door de som werkelijke aantallen. De gekozen rapportagegroepen en jaren bepalen de waarnemingen. Kleine groepen kunnen instabiele kansen hebben; lege rijen krijgen een behoudstatus. De eerste waarneming kan een bestaande student zijn. Geen diplomaverdeling, onzekerheidsintervallen of onafhankelijke instroomvalidatie. Coronagewichten zijn aannames, geen bewezen correcties.""")

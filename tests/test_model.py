@@ -1,0 +1,49 @@
+"""Rekenregels van het Markov-model op de demodata."""
+
+import numpy as np
+import pytest
+
+from markov_chain.analyse import MODELS
+from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
+
+TRAIN = list(range(2016, 2022))
+TEST = [2022, 2023]
+
+
+@pytest.mark.parametrize("variant", VARIANTEN)
+@pytest.mark.parametrize("methode", MODELS)
+def test_overgangskansen_tellen_op_tot_1(demo, variant, methode):
+    _, _, matrices, _ = fit_predict(demo, variant, TRAIN, TEST, methode, True)
+    for p in matrices.values():
+        assert np.allclose(p.sum(axis=1), 1)
+        assert (p.to_numpy() >= 0).all()
+
+
+def test_studentenbalans(demo):
+    """Beginpopulatie − uitstroom + instroom = populatie in het doeljaar."""
+    f, e, _, _ = fit_predict(demo, "M1", TRAIN, TEST[:1], "stationair", True)
+    begin = demo.studiejaar.eq(TRAIN[-1]).sum()
+    instroom = demo[demo.studiejaar.eq(TEST[0])].instroom.sum()
+    assert f.Totaal.sum() == pytest.approx(begin - e.Uitstroom.sum() + instroom)
+
+
+def test_testjaar_niet_in_training(demo):
+    """Uitkomst verandert niet als de overgangen na het laatste trainjaar anders zijn."""
+    voor = fit_predict(demo, "M2", TRAIN, TEST[:1], "stationair", True)[2][TEST[0]]
+    anders = demo.copy()
+    anders.loc[anders.studiejaar.eq(TRAIN[-1]), "uitstroom"] = 1
+    na = fit_predict(anders, "M2", TRAIN, TEST[:1], "stationair", True)[2][TEST[0]]
+    assert np.allclose(voor.to_numpy(), na.to_numpy())
+
+
+def test_werkelijke_uitstroom_uit_jaar_ervoor(demo):
+    f, e, _, _ = fit_predict(demo, "M1", TRAIN, TEST, "stationair", True)
+    r = compare_actual(demo, f, e, TEST, [])
+    uit = r[r.Onderdeel.eq("Uitstroom")].set_index("Studiejaar").Werkelijk
+    for jaar in TEST:
+        assert uit[jaar] == demo[demo.studiejaar.eq(jaar - 1)].uitstroom.sum()
+
+
+def test_te_weinig_trainjaren(demo):
+    with pytest.raises(ValueError):
+        fit_predict(demo, "M1", [2020, 2021], [2022])

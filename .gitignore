@@ -1,2 +1,9 @@
-.venv/
 __pycache__/
+.venv/
+.ruff_cache/
+.pytest_cache/
+*.pyc
+.DS_Store
+data/01-raw/*
+!data/01-raw/demo/
+!data/01-raw/demo/**
