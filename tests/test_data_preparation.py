@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from markov_chain.data_preparation import prepare_student_data
+from markov_chain.data_preparation import koppel_opleidingsnaam, prepare_student_data
 
 
 def _export(rijen):
@@ -87,3 +87,32 @@ def test_een_regel_per_student_per_jaar(crebo):
     )
     d = prepare_student_data(export, crebo)
     assert len(d) == 1 and d.volgnummer.iloc[0] == 2
+
+
+def test_opleidingsnaam_crebo_als_tekst_of_getal():
+    tabel = pd.DataFrame({"crebo": [25168, 25169], "opleidingsnaam": ["Verzorgende IG", "Kok"]})
+    export = _export([_regel(2020, 1, "01-08-2020", crebo="25168"), _regel(2020, 2, "01-08-2020")])
+    d = koppel_opleidingsnaam(export, tabel)
+    assert d.opleidingsnaam.tolist() == ["Verzorgende IG", "Verzorgende IG"]
+    assert d.opleiding.iloc[0] == "Verzorgende IG (25168)"
+
+
+def test_dubbele_crebo_in_koppeltabel_stopt_niet():
+    tabel = pd.DataFrame({"crebo": [25168, 25168], "opleidingsnaam": ["Oude naam", "Nieuwe naam"]})
+    d = koppel_opleidingsnaam(_export([_regel(2020, 1, "01-08-2020")]), tabel)
+    assert d.opleidingsnaam.tolist() == ["Oude naam"]
+
+
+def test_onbekende_of_lege_crebo():
+    tabel = pd.DataFrame({"crebo": [25169], "opleidingsnaam": ["Kok"]})
+    export = _export([_regel(2020, 1, "01-08-2020"), _regel(2020, 2, "01-08-2020", crebo="")])
+    d = koppel_opleidingsnaam(export, tabel)
+    assert d.opleiding.tolist() == [
+        "Onbekende opleiding (25168)",
+        "Onbekende opleiding (geen crebo)",
+    ]
+
+
+def test_regels_zonder_crebo_blijven_in_de_data(crebo):
+    export = _export([_regel(2020, 1, "01-08-2020", crebo="")])
+    assert len(prepare_student_data(export, crebo)) == 1

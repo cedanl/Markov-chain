@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from markov_chain.data_preparation import CREBO_KOLOMMEN, lees_crebotabel
+from markov_chain.data_preparation import lees_crebotabel
 
 DEMO_PAD = Path(__file__).resolve().parents[2] / "data" / "01-raw" / "demo" / "synthetisch.csv"
 
@@ -56,6 +56,16 @@ CORONA = {2020: 0.8, 2021: 1.2}
 # Datums als dag-maand-jaar, zoals in een Nederlandse export.
 DATUMNOTATIE = "%d-%m-%Y"
 
+# Vaste kolomkeuze: een andere keuze verandert welke crebo's uniek zijn en dus de demodata.
+TABELKOLOMMEN = [
+    "crebo",
+    "hoofdgroep",
+    "subgroep",
+    "niveau_beroep",
+    "techniek_indicatie",
+    "sectorkamer",
+]
+
 
 @dataclass
 class Inschrijving:
@@ -73,7 +83,7 @@ class Inschrijving:
 
 def _opleidingen(crebo: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
     """Kies per college en niveau een paar echte crebo's uit de koppeltabel."""
-    tabel = crebo[CREBO_KOLOMMEN].drop_duplicates()
+    tabel = crebo[TABELKOLOMMEN].drop_duplicates()
     tabel = tabel[~tabel.crebo.duplicated(keep=False)]
     tabel = tabel.assign(niveau=pd.to_numeric(tabel.niveau_beroep, errors="coerce"))
     tabel = tabel[tabel.niveau.isin([1, 2, 3, 4])].astype({"niveau": int})

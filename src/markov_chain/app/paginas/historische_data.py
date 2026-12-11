@@ -38,3 +38,19 @@ for k in ["niveau", "college"]:
         ),
         use_container_width=True,
     )
+st.subheader("Studenten per opleiding")
+per_opleiding = (
+    d[d.studiejaar.isin(zichtbare_jaren)]
+    .pivot_table(
+        index="opleiding",
+        columns="studiejaar",
+        values="student_id",
+        aggfunc="nunique",
+        fill_value=0,
+    )
+    .sort_values(zichtbare_jaren[-1], ascending=False)
+)
+st.dataframe(per_opleiding.rename(columns=str), use_container_width=True)
+st.caption(
+    "Opleidingsnaam uit de crebo-koppeltabel. Crebo's die daar niet in staan heten 'Onbekende opleiding'."
+)
