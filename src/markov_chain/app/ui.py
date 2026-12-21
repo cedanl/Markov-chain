@@ -1,6 +1,7 @@
 """Gedeelde onderdelen van de app-pagina's: data laden, zijbalk, grafieken, downloads."""
 
 from io import BytesIO
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -11,54 +12,51 @@ from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predi
 from markov_chain.inlezen import DataError
 from markov_chain.synthetisch import DEMO_PAD
 
-UPLOAD = "upload"
+DATA = "data"  # gekozen databron: {"label", "sleutel", "bron"}
 
 
 @st.cache_data(show_spinner="Studentdata inlezen...", max_entries=3)
-def load(sleutel: str, _bron) -> pd.DataFrame:
+def load(sleutel: str, _bron: Path | bytes) -> pd.DataFrame:
     """Lees en bewerk de studentdata; ``sleutel`` bepaalt wanneer opnieuw wordt ingelezen."""
-    return laad_studentdata(_bron)
+    df = laad_studentdata(_bron)
+    years = sorted(map(int, df.studiejaar.unique()))
+    if len(years) < 6 or years != list(range(years[0], years[-1] + 1)):
+        raise DataError(
+            f"Het bestand bevat de studiejaren {', '.join(map(str, years))}. "
+            "Nodig zijn minstens zes opeenvolgende studiejaren zonder gat."
+        )
+    return df
 
 
-def upload_veld() -> None:
-    """Uploadveld in de zijbalk; zonder bestand gebruikt de app de demodata."""
-    st.sidebar.file_uploader(
-        "Eigen studentbestand",
-        key=UPLOAD,
-        help="CSV, Excel of Numbers, met één regel per inschrijving per studiejaar.",
-    )
-
-
-def _lees_data() -> pd.DataFrame:
-    """Het geüploade bestand, of de demodata als er niets is geüpload."""
-    bestand = st.session_state.get(UPLOAD)
-    if bestand is None:
-        return load(f"demo-{DEMO_PAD.stat().st_mtime_ns}", DEMO_PAD)
-    return load(bestand.file_id, bestand.getvalue())
-
-
-def setup() -> tuple:
-    """Laad de data en toon de zijbalk met modelinstellingen."""
+def kies_data(label: str, sleutel: str, bron: Path | bytes) -> bool:
+    """Lees de data in en onthoud de keuze; toont een melding als dat niet lukt."""
     try:
-        df = _lees_data()
+        load(sleutel, bron)
     except DataError as e:
         st.error(str(e))
-        st.stop()
+        return False
     except Exception:
         st.error(
             "Het bestand kan niet worden verwerkt. Controleer of het één regel per inschrijving "
             "per studiejaar bevat, met de kolommen zoals in de demodata."
         )
-        st.stop()
+        return False
+    st.session_state[DATA] = {"label": label, "sleutel": sleutel, "bron": bron}
+    st.session_state["naar_overzicht"] = True
+    return True
+
+
+def kies_demodata() -> bool:
+    """Kies de synthetische demodata."""
+    return kies_data("Synthetische demodata", f"demo-{DEMO_PAD.stat().st_mtime_ns}", DEMO_PAD)
+
+
+def setup() -> tuple:
+    """Haal de gekozen data op en toon de zijbalk met modelinstellingen."""
+    keuze = st.session_state[DATA]
+    df = load(keuze["sleutel"], keuze["bron"])
     years = sorted(map(int, df.studiejaar.unique()))
-    if len(years) < 6 or years != list(range(years[0], years[-1] + 1)):
-        st.error(
-            f"Het bestand bevat de studiejaren {', '.join(map(str, years))}. "
-            "Nodig zijn minstens zes opeenvolgende studiejaren zonder gat."
-        )
-        st.stop()
-    if st.session_state.get(UPLOAD) is None:
-        st.sidebar.info("Synthetische demodata. Upload hierboven een eigen bestand.")
+    st.sidebar.caption(f"Data: {keuze['label']}")
     st.sidebar.header("Modelinstellingen")
     # Widgetwaarden opnieuw toewijzen, zodat ze bewaard blijven bij wisselen van pagina.
     for key in ["variant", "train_start", "train_end", "method", "horizon", "corona_pct"]:
