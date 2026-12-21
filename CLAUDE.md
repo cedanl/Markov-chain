@@ -16,7 +16,7 @@ Python 3.13, pandas, numpy, scikit-learn, statsmodels, Streamlit, Plotly.
 │   ├── inlezen.py              ← read CSV/Excel/Numbers by content; DataError with Dutch message
 │   ├── data_preparation.py     ← column check, bronexport → one row per student per studiejaar (peildatum 1 oktober)
 │   ├── markov_preparation.py   ← trajectory and status per niveau (jaar_1, jaar_>N)
-│   ├── hierarchisch_model.py   ← variants M1–M4, fit_predict, compare_actual
+│   ├── hierarchisch_model.py   ← variants M1–M5 (M5 per opleiding), fit_predict, compare_actual
 │   ├── analyse.py              ← tables and error metrics without Streamlit
 │   ├── synthetisch.py          ← generator for the synthetic demo data
 │   ├── metadata/               ← crebokoppeltabel.xlsx (crebo → opleidingsnaam)

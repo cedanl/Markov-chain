@@ -1,4 +1,4 @@
-"""Markov-model met vier statusindelingen (M1–M4) en zes schattingsmethoden."""
+"""Markov-model met vijf statusindelingen (M1–M5) en zes schattingsmethoden."""
 
 import numpy as np
 import pandas as pd
@@ -10,6 +10,7 @@ VARIANTEN = {
     "M2": ["niveau", "jaar"],
     "M3": ["college", "collegejaar"],
     "M4": ["college", "niveau", "jaar"],
+    "M5": ["opleiding", "opleidingsjaar"],
 }
 EXIT = ("uitstroom",)
 
@@ -24,8 +25,37 @@ def corona_weights(years: list[int], correction: float = 0) -> np.ndarray:
     )
 
 
+def _jaar_in(d: pd.DataFrame, kolom: str) -> pd.Series:
+    """Jaar binnen een college of opleiding; begint opnieuw bij instroom of een wissel."""
+    start = d.instroom.eq(1) | d[kolom].ne(d.groupby("student_id")[kolom].shift())
+    periode = d.groupby([d.student_id, start.groupby(d.student_id).cumsum()])
+    jaar = periode.cumcount() + 1 + periode.jaren_voor_data.transform("first")
+    return jaar.map(lambda x: str(x) if x <= 5 else ">5")
+
+
+def stromen_per_opleiding(df: pd.DataFrame) -> pd.DataFrame:
+    """Instroom, doorstroom en uitstroom gezien vanuit de opleiding (M5).
+
+    Een student die van opleiding wisselt, telt als uitstroom bij de oude en als instroom
+    bij de nieuwe opleiding.
+    """
+    d = df.sort_values(["student_id", "studiejaar"]).reset_index(drop=True)
+    g = d.groupby("student_id")
+    wissel_in = g.studiejaar.shift().eq(d.studiejaar - 1) & g.opleiding.shift().ne(d.opleiding)
+    wissel_uit = g.studiejaar.shift(-1).eq(d.studiejaar + 1) & g.opleiding.shift(-1).ne(d.opleiding)
+    d["instroom"] = (d.instroom.eq(1) | wissel_in).astype(int)
+    d["doorstroom"] = 1 - d.instroom
+    d["uitstroom"] = (d.uitstroom.eq(1) | wissel_uit).astype(int)
+    return d
+
+
+def stromen_voor(df: pd.DataFrame, variant: str) -> pd.DataFrame:
+    """De stromen zoals de indeling ze telt: per opleiding bij M5, anders per instelling."""
+    return stromen_per_opleiding(df) if variant == "M5" else df
+
+
 def prepare_hierarchy(df: pd.DataFrame) -> pd.DataFrame:
-    """Voeg de kolommen toe die de indelingen M1–M4 gebruiken."""
+    """Voeg de kolommen toe die de indelingen M1–M5 gebruiken."""
     d = df.copy().sort_values(["student_id", "studiejaar"]).reset_index(drop=True)
     for col in ["college", "niveau", "status"]:
         d[col] = (
@@ -40,12 +70,8 @@ def prepare_hierarchy(df: pd.DataFrame) -> pd.DataFrame:
         lambda x: "Onbekend" if pd.isna(x) else str(int(x)) if x <= 5 else ">5"
     )
     d["jaar"] = d["status"]
-    prev = d.groupby("student_id").college.shift()
-    start = d.instroom.eq(1) | d.college.ne(prev)
-    spell = start.groupby(d.student_id).cumsum()
-    periode = d.groupby([d.student_id, spell])
-    cj = periode.cumcount() + 1 + periode.jaren_voor_data.transform("first")
-    d["collegejaar"] = cj.map(lambda x: str(x) if x <= 5 else ">5")
+    d["collegejaar"] = _jaar_in(d, "college")
+    d["opleidingsjaar"] = _jaar_in(d, "opleiding")
     g = d.groupby("student_id")
     consecutive = g.studiejaar.shift(-1).eq(d.studiejaar + 1)
     for col in ["college", "niveau"]:
@@ -78,12 +104,16 @@ def fit_predict(
     methode: str = "stationair",
     validation: bool = False,
     corona: float = 0,
-) -> tuple[pd.DataFrame, pd.DataFrame, dict[int, pd.DataFrame], list[tuple]]:
+) -> tuple[pd.DataFrame, pd.DataFrame, dict, list[tuple]]:
     """Schat overgangskansen op de trainjaren en voorspel de doeljaren.
+
+    Bij M5 rekent het model per opleiding apart en telt de uitkomsten op; een wissel van
+    opleiding is uitstroom bij de oude en instroom bij de nieuwe opleiding. De
+    overgangsmatrices zijn dan per doeljaar een dict van opleiding naar matrix.
 
     Args:
         df: Uitvoer van ``prepare_hierarchy``.
-        variant: Statusindeling, ``M1`` t/m ``M4``.
+        variant: Statusindeling, ``M1`` t/m ``M5``.
         train: Opeenvolgende trainjaren; overgangen tot en met het laatste trainjaar.
         targets: Doeljaren direct na het laatste trainjaar.
         methode: Schattingsmethode, een sleutel uit ``analyse.MODELS``.
@@ -96,6 +126,27 @@ def fit_predict(
         overgangsmatrix per doeljaar en de statussen die een behoudstatus kregen.
     """
     train, targets = sorted(train), sorted(targets)
+    if variant != "M5":
+        return _fit_predict(df, variant, train, targets, methode, validation, corona)
+    _controleer_jaren(train, targets)
+    delen = []
+    for opleiding, g in stromen_per_opleiding(df).groupby("opleiding"):
+        nodig = g.studiejaar.isin(train) | (
+            validation & g.studiejaar.isin(targets) & g.instroom.eq(1)
+        )
+        if nodig.any():
+            delen.append(
+                (opleiding, _fit_predict(g, variant, train, targets, methode, validation, corona))
+            )
+    if not delen:
+        raise ValueError("Geen opleidingen met studenten in de trainjaren.")
+    f = pd.concat([r[0] for _, r in delen], ignore_index=True)
+    e = pd.concat([r[1] for _, r in delen], ignore_index=True)
+    matrices = {y: {o: r[2][y] for o, r in delen} for y in targets}
+    return f, e, matrices, [s for _, r in delen for s in r[3]]
+
+
+def _controleer_jaren(train: list[int], targets: list[int]) -> None:
     if (
         len(train) < 3
         or train != list(range(train[0], train[-1] + 1))
@@ -104,6 +155,19 @@ def fit_predict(
         raise ValueError(
             "Minimaal drie opeenvolgende trainingsjaren en aansluitende doeljaren vereist."
         )
+
+
+def _fit_predict(
+    df: pd.DataFrame,
+    variant: str,
+    train: list[int],
+    targets: list[int],
+    methode: str,
+    validation: bool,
+    corona: float,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[int, pd.DataFrame], list[tuple]]:
+    """``fit_predict`` voor één indeling op alle rijen van ``df``."""
+    _controleer_jaren(train, targets)
     d = prepare_hierarchy(df)
     d["s"] = states(d, variant)
     g = d.groupby("student_id")

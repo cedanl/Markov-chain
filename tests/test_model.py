@@ -8,12 +8,18 @@ from markov_chain.analyse import (
     bereid_voor,
     filteropties,
     forecast_table,
+    foutmarge_per_opleiding,
     history,
     history_per_groep,
     indelingsgroep,
     lees_export,
 )
-from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
+from markov_chain.hierarchisch_model import (
+    VARIANTEN,
+    compare_actual,
+    fit_predict,
+    stromen_per_opleiding,
+)
 from markov_chain.synthetisch import DEMO_PAD
 
 TRAIN = list(range(2016, 2022))
@@ -25,8 +31,10 @@ TEST = [2022, 2023]
 def test_overgangskansen_tellen_op_tot_1(demo, variant, methode):
     _, _, matrices, _ = fit_predict(demo, variant, TRAIN, TEST, methode, True)
     for p in matrices.values():
-        assert np.allclose(p.sum(axis=1), 1)
-        assert (p.to_numpy() >= 0).all()
+        # Bij M5 per doeljaar een matrix per opleiding.
+        for m in p.values() if isinstance(p, dict) else [p]:
+            assert np.allclose(m.sum(axis=1), 1)
+            assert (m.to_numpy() >= 0).all()
 
 
 def test_studentenbalans(demo):
@@ -97,4 +105,24 @@ def test_indelingsgroep():
         ["niveau"],
         ["college"],
         ["college", "niveau"],
+        ["opleiding"],
     ]
+
+
+def test_m5_studentenbalans_per_opleiding(demo):
+    """Per opleiding: begin − uitstroom (incl. wissel) + instroom (incl. wissel) = doeljaar."""
+    d = stromen_per_opleiding(demo)
+    f, e, _, _ = fit_predict(demo, "M5", TRAIN, TEST[:1], "stationair", True)
+    begin = d[d.studiejaar.eq(TRAIN[-1])].groupby("opleiding").size()
+    instroom = d[d.studiejaar.eq(TEST[0])].groupby("opleiding").instroom.sum()
+    verwacht = begin.sub(e.groupby("opleiding").Uitstroom.sum(), fill_value=0).add(
+        instroom, fill_value=0
+    )
+    voorspeld = f.groupby("opleiding").Totaal.sum()
+    assert np.allclose(voorspeld.reindex(verwacht.index, fill_value=0), verwacht)
+
+
+def test_foutmarge_per_opleiding(demo):
+    m = foutmarge_per_opleiding(demo, 2015, [2023, 2024], "stationair")
+    assert set(m.opleiding) == set(demo[demo.studiejaar.isin([2023, 2024])].opleiding)
+    assert (m["Foutmarge (studenten)"] >= 0).all() and (m["Foutmarge (%)"] >= 0).all()

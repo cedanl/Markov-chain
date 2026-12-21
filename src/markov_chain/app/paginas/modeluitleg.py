@@ -10,15 +10,18 @@ st.markdown("""### Definities
 - **Uitstroom:** niet meer aanwezig in het volgende studiejaar binnen de instelling. Toegerekend aan het college en niveau van herkomst.
 - **Peildatum:** 1 oktober. Een interne wisseling is geen uitstroom uit de instelling.
 
-### Vier statusindelingen
+### Vijf statusindelingen
 | Model | Status | Betekenis jaar |
 |---|---|---|
 | M1 | Jaar | Verblijfsjaar instelling |
 | M2 | Niveau × jaar | Jaar binnen niveau |
 | M3 | College × jaar | Jaar binnen college |
 | M4 | College × niveau × jaar | Jaar binnen niveau |
+| M5 | Opleiding × jaar | Jaar binnen opleiding |
 
 Alle modellen onderscheiden nieuwe en bestaande studenten. Bij M3 begint de jaartelling opnieuw bij een collegewissel. Bij M2 en M4 begint deze opnieuw bij een niveauwisseling of herinstroom.
+
+M5 rekent per opleiding apart en telt de uitkomsten op. Een wissel van opleiding telt bij M5 als uitstroom bij de oude en instroom bij de nieuwe opleiding. Bij M5 tonen Overzicht en Prognose per opleiding een foutmarge: hoe ver de prognose van het totaal er in de testjaren gemiddeld naast zat, voorspeld zoals een echte prognose zonder de werkelijke instroom te kennen.
 
 ### Schattingsmethoden
 - Stationair: overgangsaantallen over alle trainingsjaren samenvoegen en per rij normaliseren.
@@ -35,4 +38,4 @@ Training gebruikt uitsluitend overgangen binnen de trainingsperiode. De voorspel
 Bij correctie van 3% krijgt overgang 2020 → 2021 gewicht 1,03 en 2021 → 2022 gewicht 0,97. Andere jaren houden gewicht 1. Historische aantallen veranderen niet. Bij Laatste jaar heeft de correctie meestal geen effect; een uniforme weging van één matrix valt weg bij normalisatie.
 
 ### Foutmaten en beperkingen
-MAE is de gemiddelde absolute fout, MSE de gemiddelde kwadratische fout, RMSE de wortel daarvan, MAPE de gemiddelde absolute procentuele fout (zonder werkelijke nullen), WAPE de som absolute fouten gedeeld door de som werkelijke aantallen. De gekozen rapportagegroepen en jaren bepalen de waarnemingen. Kleine groepen kunnen instabiele kansen hebben; lege rijen krijgen een behoudstatus. De eerste waarneming kan een bestaande student zijn. Geen diplomaverdeling, onzekerheidsintervallen of onafhankelijke instroomvalidatie. Coronagewichten zijn aannames, geen bewezen correcties.""")
+MAE is de gemiddelde absolute fout, MSE de gemiddelde kwadratische fout, RMSE de wortel daarvan, MAPE de gemiddelde absolute procentuele fout (zonder werkelijke nullen), WAPE de som absolute fouten gedeeld door de som werkelijke aantallen. De gekozen rapportagegroepen en jaren bepalen de waarnemingen. Kleine groepen kunnen instabiele kansen hebben; lege rijen krijgen een behoudstatus. Geen diplomaverdeling, onzekerheidsintervallen of onafhankelijke instroomvalidatie. Coronagewichten zijn aannames, geen bewezen correcties.""")

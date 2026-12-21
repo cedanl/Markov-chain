@@ -14,7 +14,7 @@ from markov_chain.data_preparation import (
     prepare_student_data,
     sluit_uit,
 )
-from markov_chain.hierarchisch_model import VARIANTEN, prepare_hierarchy
+from markov_chain.hierarchisch_model import VARIANTEN, fit_predict, prepare_hierarchy
 from markov_chain.inlezen import lees_bestand
 from markov_chain.markov_preparation import prepare_markov_data
 
@@ -31,6 +31,7 @@ LABELS = {
     "M2": "M2 – Niveau × jaar",
     "M3": "M3 – College × jaar",
     "M4": "M4 – College × niveau × jaar",
+    "M5": "M5 – Opleiding × jaar",
 }
 
 
@@ -119,7 +120,7 @@ def forecast_table(
 def groups(variant: str) -> dict[str, list[str]]:
     """Rapportageniveaus die bij een statusindeling passen."""
     g = {"Instelling": []}
-    for c in ["college", "niveau"]:
+    for c in ["college", "niveau", "opleiding"]:
         if c in VARIANTEN[variant]:
             g[c.capitalize()] = [c]
     if {"college", "niveau"}.issubset(VARIANTEN[variant]):
@@ -147,6 +148,37 @@ def history_per_groep(df: pd.DataFrame, years: list[int], group: list[str]) -> p
         history(d, years).assign(**dict(zip(group, k, strict=True))) for k, d in df.groupby(group)
     ]
     return pd.concat(delen, ignore_index=True)
+
+
+def foutmarge_per_opleiding(
+    df: pd.DataFrame, start: int, test: list[int], methode: str, corona: float = 0
+) -> pd.DataFrame:
+    """Hoe ver de prognose per opleiding er in eerdere jaren naast zat.
+
+    Voor elk testjaar voorspelt M5 dat jaar met de jaren vanaf ``start`` ervoor, zoals een
+    echte prognose: zonder de werkelijke instroom te kennen.
+
+    Returns:
+        Per opleiding de gemiddelde afwijking van het totaal in studenten en de som van de
+        afwijkingen als percentage van de werkelijke aantallen.
+    """
+    rijen = []
+    for y in test:
+        f, _, _, _ = fit_predict(df, "M5", list(range(start, y)), [y], methode, False, corona)
+        voorspeld = f.groupby("opleiding").Totaal.sum()
+        werkelijk = df[df.studiejaar.eq(y)].groupby("opleiding").size()
+        voorspeld, werkelijk = voorspeld.align(werkelijk, fill_value=0)
+        rijen.append(
+            pd.DataFrame({"Werkelijk": werkelijk, "Afwijking": (voorspeld - werkelijk).abs()})
+        )
+    t = pd.concat(rijen).rename_axis("opleiding").groupby("opleiding")
+    som = t.sum()
+    return pd.DataFrame(
+        {
+            "Foutmarge (studenten)": t.Afwijking.mean(),
+            "Foutmarge (%)": 100 * som.Afwijking / som.Werkelijk.replace(0, np.nan),
+        }
+    ).reset_index()
 
 
 def metrics(d: pd.DataFrame, keys: list[str]) -> pd.DataFrame:

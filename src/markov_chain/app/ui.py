@@ -3,6 +3,7 @@
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -14,13 +15,14 @@ from markov_chain.analyse import (
     bereid_voor,
     filteropties,
     forecast_table,
+    foutmarge_per_opleiding,
     groepsnaam,
     history_per_groep,
     indelingsgroep,
     lees_export,
 )
 from markov_chain.data_preparation import begindatum_betrouwbaar
-from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
+from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict, stromen_voor
 from markov_chain.inlezen import DataError
 from markov_chain.synthetisch import DEMO_PAD
 
@@ -159,12 +161,13 @@ def validation(df, variant, train, test, group, all_variants=False) -> pd.DataFr
     """Werkelijk versus voorspeld voor alle modellen, en desgewenst alle indelingen."""
     rows = []
     for v in VARIANTEN if all_variants else [variant]:
-        if not set(group).issubset(VARIANTEN[v]):
+        # M5 telt stromen per opleiding en is daardoor niet te vergelijken met M1–M4.
+        if not set(group).issubset(VARIANTEN[v]) or (v == "M5") != (variant == "M5"):
             continue
         for m in MODELS:
             try:
                 f, e, _, r = run(df, v, train, test, m, True, st.session_state.corona_pct)
-                d = compare_actual(df, f, e, test, group)
+                d = compare_actual(stromen_voor(df, v), f, e, test, group)
                 d["Model"] = v + " / " + MODELS[m]
                 rows.append(d)
             except ValueError as exc:
@@ -177,17 +180,43 @@ def validation(df, variant, train, test, group, all_variants=False) -> pd.DataFr
 STROMEN = ["Totaal", "Instroom", "Doorstroom", "Uitstroom"]
 
 
+@st.cache_data(show_spinner="Foutmarge per opleiding berekenen...")
+def foutmarge(df, start, test, model, corona) -> pd.DataFrame:
+    """``foutmarge_per_opleiding`` met cache."""
+    return foutmarge_per_opleiding(df, start, test, model, corona)
+
+
+def marges(df, train, test, model) -> pd.DataFrame:
+    """Foutmarge per opleiding over de testjaren uit de zijbalk; toont fouten als melding."""
+    try:
+        return foutmarge(df, train[0], test, model, st.session_state.corona_pct)
+    except ValueError as exc:
+        st.error(str(exc))
+        st.stop()
+
+
 def groepsgrafiek(
-    df: pd.DataFrame, years: list[int], f: pd.DataFrame, e: pd.DataFrame, variant: str, key: str
+    df: pd.DataFrame,
+    years: list[int],
+    f: pd.DataFrame,
+    e: pd.DataFrame,
+    variant: str,
+    key: str,
+    marge: pd.DataFrame | None = None,
 ) -> None:
     """Werkelijk en prognose met een lijn per groep van de gekozen indeling.
 
     Bij M4 kies je eerst een college; de lijnen zijn dan de niveaus binnen dat college.
+    Bij M5 kies je een opleiding; ``marge`` (uit ``marges``) geeft dan een band om de
+    prognose van het totaal.
     """
     group = indelingsgroep(variant)
     stroom = st.radio("Studentenstroom", STROMEN, horizontal=True, key=f"{key}_stroom")
-    h = history_per_groep(df, years, group)
+    h = history_per_groep(stromen_voor(df, variant), years, group)
     p = forecast_table(f, e, group)
+    if group == ["opleiding"]:
+        opleiding = st.selectbox("Opleiding", sorted(h.opleiding.unique()), key=f"{key}_opleiding")
+        h, p = h[h.opleiding.eq(opleiding)], p[p.opleiding.eq(opleiding)]
     if len(group) > 1:
         college = st.selectbox("College", sorted(h.college.unique()), key=f"{key}_college")
         h, p = h[h.college.eq(college)], p[p.college.eq(college)]
@@ -220,10 +249,32 @@ def groepsgrafiek(
             mode="lines+markers",
             line={"color": kleur, "dash": "dash"},
         )
+        if marge is not None and stroom == "Totaal" and naam in set(marge.opleiding):
+            m = marge.set_index("opleiding").loc[naam, "Foutmarge (studenten)"]
+            # Geen marge op het laatste werkelijke jaar; de band opent vanaf daar.
+            breedte = np.where(z.Studiejaar.gt(hg.Studiejaar.max()), m, 0)
+            fig.add_scatter(
+                x=[*z.Studiejaar, *z.Studiejaar[::-1]],
+                y=[*(z[stroom] + breedte), *(z[stroom] - breedte).clip(lower=0)[::-1]],
+                mode="lines",
+                fill="toself",
+                fillcolor=kleur,
+                opacity=0.15,
+                line={"width": 0},
+                name=f"Foutmarge ± {m:.1f}",
+                hoverinfo="skip",
+            )
     fig.update_layout(yaxis_title="Studenten", xaxis_title="Studiejaar")
     fig.update_xaxes(dtick=1)
     st.plotly_chart(fig, use_container_width=True)
-    st.caption("Doorgetrokken lijn: werkelijk. Stippellijn: prognose.")
+    st.caption(
+        "Doorgetrokken lijn: werkelijk. Stippellijn: prognose."
+        + (
+            " Band: hoe ver de prognose van het totaal er in de testjaren gemiddeld naast zat."
+            if marge is not None
+            else ""
+        )
+    )
 
 
 def download(tables: dict[str, pd.DataFrame], name: str) -> None:
