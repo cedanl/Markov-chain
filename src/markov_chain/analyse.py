@@ -127,6 +127,28 @@ def groups(variant: str) -> dict[str, list[str]]:
     return g
 
 
+def indelingsgroep(variant: str) -> list[str]:
+    """Kolommen van de fijnste groep bij een indeling: [] voor M1, [college, niveau] voor M4."""
+    return list(groups(variant).values())[-1]
+
+
+def groepsnaam(d: pd.DataFrame, group: list[str]) -> pd.Series:
+    """Naam per regel van de groep, bijvoorbeeld "College Zorg / Niveau4"."""
+    if not group:
+        return pd.Series("Instelling", index=d.index)
+    return d[group].astype(str).agg(" / ".join, axis=1)
+
+
+def history_per_groep(df: pd.DataFrame, years: list[int], group: list[str]) -> pd.DataFrame:
+    """Werkelijke aantallen per studiejaar per groep, met de groepskolommen erbij."""
+    if not group:
+        return history(df, years)
+    delen = [
+        history(d, years).assign(**dict(zip(group, k, strict=True))) for k, d in df.groupby(group)
+    ]
+    return pd.concat(delen, ignore_index=True)
+
+
 def metrics(d: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     """Foutmaten (MAE, RMSE, MAPE, WAPE e.d.) per combinatie van ``keys``."""
     rows = []
