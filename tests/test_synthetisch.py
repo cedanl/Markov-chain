@@ -54,3 +54,8 @@ def test_uitval_zonder_diploma_hoger_in_eerste_jaar(demo):
 def test_opstroom_zonder_afstroom(demo):
     assert demo.opstroom.sum() > 0
     assert demo.afstroom.sum() == 0
+
+
+def test_geen_instroompiek_in_eerste_datajaar(demo):
+    instroom = demo.groupby("studiejaar").instroom.sum()
+    assert instroom.iloc[0] < 1.3 * instroom.iloc[1:].median()

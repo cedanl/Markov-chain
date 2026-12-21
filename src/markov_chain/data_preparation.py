@@ -178,6 +178,34 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
     df["uitstroom"] = (
         (nxt.isna() | ((nxt - df.studiejaar) > 1)) & (df.studiejaar < df.studiejaar.max())
     ).astype(int)
+    # Wie in het eerste datajaar al eerder begon, is een bestaande student. De jaren
+    # vóór de data tellen mee in de jaartelling (M1, M2/M4 en M3).
+    df["jaren_voor_data"] = 0
+    if begindatum_betrouwbaar(df):
+        eerste = df.studiejaar.min()
+        voor = df.studiejaar.eq(eerste) & startjaar(df.begindatum).lt(eerste)
+        df.loc[voor, ["instroom", "doorstroom"]] = [0, 1]
+        df.loc[voor, "jaren_voor_data"] = eerste - startjaar(df.begindatum[voor])
     df["instroomgroep"] = df.groupby("student_id").instroom.cumsum()
-    df["jaar_in_groep"] = df.groupby(["student_id", "instroomgroep"]).cumcount() + 1
+    groep = df.groupby(["student_id", "instroomgroep"])
+    df["jaar_in_groep"] = groep.cumcount() + 1 + groep.jaren_voor_data.transform("first")
     return df
+
+
+def startjaar(begindatum: pd.Series) -> pd.Series:
+    """Het studiejaar waarin een datum valt; een studiejaar begint op 1 augustus."""
+    return begindatum.dt.year - begindatum.dt.month.lt(8).astype(int)
+
+
+def begindatum_betrouwbaar(df: pd.DataFrame) -> bool:
+    """Of de begindatum de echte start van een inschrijving is.
+
+    Bij een betrouwbare begindatum begon het merendeel van de doorstromers in een eerder
+    studiejaar. Zet een export de begindatum elk studiejaar opnieuw, dan begint bijna
+    iedereen in het lopende studiejaar.
+
+    Args:
+        df: Data met studiejaar, begindatum en doorstroom.
+    """
+    door = df[df.doorstroom.eq(1)]
+    return len(door) > 0 and startjaar(door.begindatum).lt(door.studiejaar).mean() > 0.5

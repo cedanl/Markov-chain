@@ -24,7 +24,8 @@ def prepare_markov_data(data: pd.DataFrame) -> pd.DataFrame:
     prev = df.groupby("student_id").niveau.shift()
     df["nieuw_traject"] = (df.instroom.eq(1) | prev.isna() | df.niveau.ne(prev)).astype(int)
     df["traject_id"] = df.groupby("student_id").nieuw_traject.cumsum()
-    df["jaar_in_traject"] = df.groupby(["student_id", "traject_id"]).cumcount() + 1
+    traject = df.groupby(["student_id", "traject_id"])
+    df["jaar_in_traject"] = traject.cumcount() + 1 + traject.jaren_voor_data.transform("first")
     grens = df.niveau.map(JAAR_GRENZEN)
     df["status"] = "jaar_" + df.jaar_in_traject.astype(str)
     mask = df.jaar_in_traject.gt(grens)

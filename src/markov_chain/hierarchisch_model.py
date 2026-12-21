@@ -43,7 +43,8 @@ def prepare_hierarchy(df: pd.DataFrame) -> pd.DataFrame:
     prev = d.groupby("student_id").college.shift()
     start = d.instroom.eq(1) | d.college.ne(prev)
     spell = start.groupby(d.student_id).cumsum()
-    cj = d.groupby([d.student_id, spell]).cumcount() + 1
+    periode = d.groupby([d.student_id, spell])
+    cj = periode.cumcount() + 1 + periode.jaren_voor_data.transform("first")
     d["collegejaar"] = cj.map(lambda x: str(x) if x <= 5 else ">5")
     g = d.groupby("student_id")
     consecutive = g.studiejaar.shift(-1).eq(d.studiejaar + 1)

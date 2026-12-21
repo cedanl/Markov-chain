@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from markov_chain.data_preparation import (
+    begindatum_betrouwbaar,
     controleer_kolommen,
     koppel_opleidingsnaam,
     lees_crebotabel,
@@ -47,6 +48,10 @@ def bereid_voor(
 ) -> tuple[pd.DataFrame, int]:
     """Bewerk een export tot de invoer van het model, zonder de gekozen clusters en crebo's.
 
+    Is de begindatum niet betrouwbaar, dan is niet te zien wie in het eerste datajaar nieuw
+    was. Dat jaar dient dan alleen om instroom en doorstroom van het tweede jaar te bepalen
+    en valt daarna weg.
+
     Returns:
         De modelinvoer en het aantal studenten met weggelaten inschrijvingen.
 
@@ -54,8 +59,10 @@ def bereid_voor(
         DataError: Als er na het weglaten geen bruikbare inschrijving overblijft.
     """
     export, weg = sluit_uit(export, clusters, crebos)
-    df = prepare_student_data(export, lees_crebotabel())
-    return prepare_hierarchy(prepare_markov_data(df)), weg
+    df = prepare_hierarchy(prepare_markov_data(prepare_student_data(export, lees_crebotabel())))
+    if not begindatum_betrouwbaar(df):
+        df = df[df.studiejaar.gt(df.studiejaar.min())].reset_index(drop=True)
+    return df, weg
 
 
 def laad_studentdata(bron: Path | bytes) -> pd.DataFrame:

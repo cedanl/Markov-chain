@@ -5,7 +5,7 @@ from markov_chain.app.ui import setup
 df, years, train, test, model, horizon, variant = setup()
 st.title("Modeluitleg")
 st.markdown("""### Definities
-- **Instroom:** eerste waarneming of terugkeer na een onderbreking.
+- **Instroom:** eerste waarneming of terugkeer na een onderbreking. In het eerste datajaar telt een student die volgens de begindatum eerder begon als bestaande student; de jaren daarvoor tellen mee in de jaartelling.
 - **Doorstroom:** aanwezig in twee opeenvolgende studiejaren.
 - **Uitstroom:** niet meer aanwezig in het volgende studiejaar binnen de instelling. Toegerekend aan het college en niveau van herkomst.
 - **Peildatum:** 1 oktober. Een interne wisseling is geen uitstroom uit de instelling.
