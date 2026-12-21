@@ -3,7 +3,16 @@
 import numpy as np
 import pytest
 
-from markov_chain.analyse import MODELS, bereid_voor, filteropties, lees_export
+from markov_chain.analyse import (
+    MODELS,
+    bereid_voor,
+    filteropties,
+    forecast_table,
+    history,
+    history_per_groep,
+    indelingsgroep,
+    lees_export,
+)
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
 from markov_chain.synthetisch import DEMO_PAD
 
@@ -66,3 +75,26 @@ def test_onbetrouwbare_begindatum_laat_eerste_jaar_weg():
     export = export.assign(begindatum="01-08-" + export.Studiejaar.str[:4])
     df, _ = bereid_voor(export)
     assert df.studiejaar.min() == 2016
+
+
+@pytest.mark.parametrize("variant", list(VARIANTEN))
+def test_groepen_tellen_op_tot_instelling(demo, variant):
+    years = sorted(demo.studiejaar.unique())
+    group = indelingsgroep(variant)
+    per_groep = history_per_groep(demo, years, group).groupby("Studiejaar").sum(numeric_only=True)
+    totaal = history(demo, years).set_index("Studiejaar")
+    for k in ["Totaal", "Instroom", "Doorstroom"]:
+        assert per_groep[k].tolist() == totaal[k].tolist()
+    f, e, _, _ = fit_predict(demo, variant, years, [years[-1] + 1], "laatste_jaar")
+    assert forecast_table(f, e, group).Totaal.sum() == pytest.approx(
+        forecast_table(f, e).Totaal.sum()
+    )
+
+
+def test_indelingsgroep():
+    assert [indelingsgroep(v) for v in VARIANTEN] == [
+        [],
+        ["niveau"],
+        ["college"],
+        ["college", "niveau"],
+    ]

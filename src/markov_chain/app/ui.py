@@ -4,10 +4,21 @@ from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
+import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from markov_chain.analyse import LABELS, MODELS, bereid_voor, filteropties, lees_export
+from markov_chain.analyse import (
+    LABELS,
+    MODELS,
+    bereid_voor,
+    filteropties,
+    forecast_table,
+    groepsnaam,
+    history_per_groep,
+    indelingsgroep,
+    lees_export,
+)
 from markov_chain.data_preparation import begindatum_betrouwbaar
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
 from markov_chain.inlezen import DataError
@@ -163,21 +174,56 @@ def validation(df, variant, train, test, group, all_variants=False) -> pd.DataFr
     return pd.concat(rows, ignore_index=True)
 
 
-def chart(h: pd.DataFrame, f: pd.DataFrame, col: str) -> None:
-    """Lijngrafiek met werkelijke aantallen en prognose."""
+STROMEN = ["Totaal", "Instroom", "Doorstroom", "Uitstroom"]
+
+
+def groepsgrafiek(
+    df: pd.DataFrame, years: list[int], f: pd.DataFrame, e: pd.DataFrame, variant: str, key: str
+) -> None:
+    """Werkelijk en prognose met een lijn per groep van de gekozen indeling.
+
+    Bij M4 kies je eerst een college; de lijnen zijn dan de niveaus binnen dat college.
+    """
+    group = indelingsgroep(variant)
+    stroom = st.radio("Studentenstroom", STROMEN, horizontal=True, key=f"{key}_stroom")
+    h = history_per_groep(df, years, group)
+    p = forecast_table(f, e, group)
+    if len(group) > 1:
+        college = st.selectbox("College", sorted(h.college.unique()), key=f"{key}_college")
+        h, p = h[h.college.eq(college)], p[p.college.eq(college)]
+        group = [c for c in group if c != "college"]
+    h = h.assign(Groep=groepsnaam(h, group))
+    p = p.assign(Groep=groepsnaam(p, group))
+    # Vaste kleur per groep, ook als een ander college minder niveaus heeft.
+    alle = sorted(groepsnaam(df, group).unique())
     # Maximaal zes historische studiejaren; alle prognosejaren behouden.
-    jaren = sorted(h["Studiejaar"].dropna().unique())[-6:]
-    h = h.loc[h["Studiejaar"].isin(jaren)].sort_values("Studiejaar").copy()
-    f = f.sort_values("Studiejaar").copy()
+    h = h[h.Studiejaar.isin(sorted(years)[-6:])]
+    kleuren = px.colors.qualitative.Plotly
     fig = go.Figure()
-    fig.add_scatter(x=h.Studiejaar, y=h[col], name="Werkelijk", mode="lines+markers")
-    z = pd.concat([h.tail(1), f])
-    fig.add_scatter(
-        x=z.Studiejaar, y=z[col], name="Prognose", mode="lines+markers", line={"dash": "dash"}
-    )
+    for naam, hg in h.sort_values("Studiejaar").groupby("Groep"):
+        kleur = kleuren[alle.index(naam) % len(kleuren)]
+        fig.add_scatter(
+            x=hg.Studiejaar,
+            y=hg[stroom],
+            name=naam,
+            legendgroup=naam,
+            mode="lines+markers",
+            line={"color": kleur},
+        )
+        z = pd.concat([hg.tail(1), p[p.Groep.eq(naam)].sort_values("Studiejaar")])
+        fig.add_scatter(
+            x=z.Studiejaar,
+            y=z[stroom],
+            name=f"{naam} (prognose)",
+            legendgroup=naam,
+            showlegend=False,
+            mode="lines+markers",
+            line={"color": kleur, "dash": "dash"},
+        )
     fig.update_layout(yaxis_title="Studenten", xaxis_title="Studiejaar")
     fig.update_xaxes(dtick=1)
     st.plotly_chart(fig, use_container_width=True)
+    st.caption("Doorgetrokken lijn: werkelijk. Stippellijn: prognose.")
 
 
 def download(tables: dict[str, pd.DataFrame], name: str) -> None:
