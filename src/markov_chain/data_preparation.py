@@ -147,7 +147,7 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
     )
     df = koppel_opleidingsnaam(df, hernoem_crebotabel(crebo_data))
     for col in ["begindatum", "einddatum"]:
-        df[col] = pd.to_datetime(df[col], errors="coerce", format="mixed", dayfirst=True)
+        df[col] = lees_datum(df[col], col)
     df["studiejaar"] = pd.to_numeric(df.studiejaar.astype(str).str[:4], errors="coerce")
     df = df.dropna(subset=["student_id", "studiejaar", "begindatum", "niveau"]).copy()
     df["studiejaar"] = df.studiejaar.astype(int)
@@ -160,7 +160,7 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
     if df.empty:
         raise DataError(
             "Geen enkele inschrijving loopt op 1 oktober van een studiejaar. Controleer of "
-            "Studiejaar (bijvoorbeeld 2023-2024), begindatum en einddatum (dag-maand-jaar) "
+            "Studiejaar (bijvoorbeeld 2023-2024), begindatum en einddatum "
             "gevuld zijn en niveau een getal van 1 tot en met 4 bevat."
         )
     df = (
@@ -190,6 +190,41 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
     groep = df.groupby(["student_id", "instroomgroep"])
     df["jaar_in_groep"] = groep.cumcount() + 1 + groep.jaren_voor_data.transform("first")
     return df
+
+
+def lees_datum(kolom: pd.Series, naam: str) -> pd.Series:
+    """Lees datums als dag-maand-jaar (15-07-2021) of jaar-maand-dag (2021-07-15).
+
+    Een lege cel blijft leeg.
+
+    Args:
+        kolom: Datums als tekst of als datum.
+        naam: Kolomnaam, voor de melding.
+
+    Raises:
+        DataError: Als een gevulde cel geen datum is; de melding noemt voorbeelden.
+    """
+    if pd.api.types.is_datetime64_any_dtype(kolom):
+        return kolom
+    tekst = kolom.astype("string").str.strip()
+    gevuld = tekst.notna() & tekst.ne("")
+    jaar_eerst = gevuld & tekst.str.match(r"\d{4}\D")
+    dag_eerst = gevuld & ~jaar_eerst
+    datum = pd.Series(pd.NaT, index=kolom.index, dtype="datetime64[us]")
+    datum[jaar_eerst] = pd.to_datetime(tekst[jaar_eerst], errors="coerce", format="mixed")
+    datum[dag_eerst] = pd.to_datetime(
+        tekst[dag_eerst], errors="coerce", format="mixed", dayfirst=True
+    )
+    fout = tekst[gevuld & datum.isna()]
+    if not fout.empty:
+        voorbeelden = ", ".join(fout.drop_duplicates().head(3))
+        aantal = "1 cel" if len(fout) == 1 else f"{len(fout)} cellen"
+        raise DataError(
+            f"In de kolom {naam} staat in {aantal} geen datum, bijvoorbeeld: "
+            f"{voorbeelden}. Gebruik dag-maand-jaar (15-07-2021) of jaar-maand-dag "
+            "(2021-07-15), of laat de cel leeg."
+        )
+    return datum
 
 
 def startjaar(begindatum: pd.Series) -> pd.Series:

@@ -1,14 +1,17 @@
 """Opschonen van een bronexport tot een regel per student per studiejaar."""
 
 import pandas as pd
+import pytest
 
 from markov_chain.data_preparation import (
     begindatum_betrouwbaar,
     koppel_opleidingsnaam,
+    lees_datum,
     prepare_student_data,
     sluit_uit,
 )
 from markov_chain.hierarchisch_model import prepare_hierarchy, stromen_per_opleiding
+from markov_chain.inlezen import DataError
 from markov_chain.markov_preparation import prepare_markov_data
 
 
@@ -72,6 +75,34 @@ def test_peildatum_1_oktober(crebo):
         ]
     )
     assert prepare_student_data(export, crebo).student_id.tolist() == [3]
+
+
+@pytest.mark.parametrize(
+    "tekst", ["05-11-2020", "05/11/2020", "5-11-2020", "2020-11-05", "2020/11/05"]
+)
+def test_datum_dag_eerst_of_jaar_eerst(tekst):
+    # Dag 5 kan ook een maand zijn: zo valt een verwisseling op.
+    assert lees_datum(pd.Series([tekst]), "einddatum")[0] == pd.Timestamp("2020-11-05")
+
+
+def test_einddatum_jaar_eerst_op_peildatum(crebo):
+    export = _export(
+        [
+            _regel(2020, 1, "2020-08-01", "2020-10-02"),
+            _regel(2020, 2, "2020-08-01", "2020-09-15"),
+        ]
+    )
+    assert prepare_student_data(export, crebo).student_id.tolist() == [1]
+
+
+def test_lege_einddatum_blijft_leeg():
+    assert lees_datum(pd.Series(["", None, " "]), "einddatum").isna().all()
+
+
+def test_onleesbare_datum_geeft_melding(crebo):
+    export = _export([_regel(2020, 1, "01-08-2020", "onbekend"), _regel(2020, 2, "01-08-2020")])
+    with pytest.raises(DataError, match="einddatum.*onbekend"):
+        prepare_student_data(export, crebo)
 
 
 def _export_met_techniek():
