@@ -1,11 +1,18 @@
 """Data laden, tabellen en foutmaten voor de app, zonder Streamlit."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from markov_chain.data_preparation import lees_crebotabel, prepare_student_data
+from markov_chain.data_preparation import (
+    controleer_kolommen,
+    koppel_opleidingsnaam,
+    lees_crebotabel,
+    prepare_student_data,
+    sluit_uit,
+)
 from markov_chain.hierarchisch_model import VARIANTEN, prepare_hierarchy
 from markov_chain.inlezen import lees_bestand
 from markov_chain.markov_preparation import prepare_markov_data
@@ -26,14 +33,45 @@ LABELS = {
 }
 
 
-def laad_studentdata(bron: Path | bytes) -> pd.DataFrame:
-    """Lees een bronexport (pad of geüpload bestand) en bewerk die tot de invoer van het model.
+def lees_export(bron: Path | bytes) -> pd.DataFrame:
+    """Lees een bronexport (pad of geüpload bestand) en controleer de kolommen.
 
     Raises:
         DataError: Met een Nederlandse melding als het bestand niet bruikbaar is.
     """
-    ruw = lees_bestand(bron)
-    return prepare_hierarchy(prepare_markov_data(prepare_student_data(ruw, lees_crebotabel())))
+    return controleer_kolommen(lees_bestand(bron))
+
+
+def bereid_voor(
+    export: pd.DataFrame, clusters: Sequence[str] = (), crebos: Sequence[int] = ()
+) -> tuple[pd.DataFrame, int]:
+    """Bewerk een export tot de invoer van het model, zonder de gekozen clusters en crebo's.
+
+    Returns:
+        De modelinvoer en het aantal studenten met weggelaten inschrijvingen.
+
+    Raises:
+        DataError: Als er na het weglaten geen bruikbare inschrijving overblijft.
+    """
+    export, weg = sluit_uit(export, clusters, crebos)
+    df = prepare_student_data(export, lees_crebotabel())
+    return prepare_hierarchy(prepare_markov_data(df)), weg
+
+
+def laad_studentdata(bron: Path | bytes) -> pd.DataFrame:
+    """Lees een bronexport en bewerk die tot de invoer van het model, zonder iets weg te laten."""
+    return bereid_voor(lees_export(bron))[0]
+
+
+def filteropties(export: pd.DataFrame) -> tuple[list[str], dict[int, str]]:
+    """Clusters en opleidingen in de export, om te kiezen wat niet meetelt."""
+    clusters = sorted(export.Cluster.dropna().astype(str).unique())
+    opleidingen = (
+        koppel_opleidingsnaam(export[["crebo"]].drop_duplicates(), lees_crebotabel())
+        .dropna(subset=["crebo"])
+        .sort_values("opleiding")
+    )
+    return clusters, dict(zip(opleidingen.crebo.astype(int), opleidingen.opleiding, strict=True))
 
 
 def history(df: pd.DataFrame, years: list[int]) -> pd.DataFrame:

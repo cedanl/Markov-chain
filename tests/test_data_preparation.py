@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from markov_chain.data_preparation import koppel_opleidingsnaam, prepare_student_data
+from markov_chain.data_preparation import koppel_opleidingsnaam, prepare_student_data, sluit_uit
 
 
 def _export(rijen):
@@ -67,15 +67,31 @@ def test_peildatum_1_oktober(crebo):
     assert prepare_student_data(export, crebo).student_id.tolist() == [3]
 
 
-def test_filter_techniek_en_crebo_99999(crebo):
-    export = _export(
+def _export_met_techniek():
+    return _export(
         [
             _regel(2020, 1, "01-08-2020", cluster="Cluster Techniek"),
+            _regel(2021, 1, "01-08-2020", cluster="Cluster Techniek"),
             _regel(2020, 2, "01-08-2020", crebo=99999),
             _regel(2020, 3, "01-08-2020"),
         ]
     )
+
+
+def test_standaard_telt_alles_mee(crebo):
+    d = prepare_student_data(_export_met_techniek(), crebo)
+    assert sorted(d.student_id.unique()) == [1, 2, 3]
+
+
+def test_sluit_uit_telt_studenten(crebo):
+    export, weg = sluit_uit(_export_met_techniek(), ["Cluster Techniek"], [99999])
+    assert weg == 2
     assert prepare_student_data(export, crebo).student_id.tolist() == [3]
+
+
+def test_sluit_uit_crebo_als_tekst():
+    export = _export_met_techniek().astype({"crebo": str})
+    assert sluit_uit(export, crebos=[99999])[1] == 1
 
 
 def test_een_regel_per_student_per_jaar(crebo):

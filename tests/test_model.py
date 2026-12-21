@@ -3,8 +3,9 @@
 import numpy as np
 import pytest
 
-from markov_chain.analyse import MODELS
+from markov_chain.analyse import MODELS, bereid_voor, filteropties, lees_export
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
+from markov_chain.synthetisch import DEMO_PAD
 
 TRAIN = list(range(2016, 2022))
 TEST = [2022, 2023]
@@ -47,3 +48,14 @@ def test_werkelijke_uitstroom_uit_jaar_ervoor(demo):
 def test_te_weinig_trainjaren(demo):
     with pytest.raises(ValueError):
         fit_predict(demo, "M1", [2020, 2021], [2022])
+
+
+def test_filteropties_en_weglaten_demodata():
+    export = lees_export(DEMO_PAD)
+    clusters, opleidingen = filteropties(export)
+    assert "Cluster Techniek" in clusters
+    assert all(f"({c})" in naam for c, naam in opleidingen.items())
+    alles, geen = bereid_voor(export)
+    zonder, weg = bereid_voor(export, ["Cluster Techniek"])
+    assert geen == 0 and weg > 0
+    assert "College Techniek" in set(alles.college) - set(zonder.college)
