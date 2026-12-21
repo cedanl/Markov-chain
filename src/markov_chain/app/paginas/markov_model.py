@@ -3,15 +3,18 @@ import streamlit as st
 
 from markov_chain.analyse import LABELS
 from markov_chain.app.ui import calculate, download, notice, setup
-from markov_chain.hierarchisch_model import states
+from markov_chain.hierarchisch_model import states, stromen_voor
 
 df, years, train, test, model, horizon, variant = setup()
 st.title("Overgangsmatrix")
 st.caption(LABELS[variant])
 kind = st.radio("Matrix", ["Historisch", "Validatie", "Prognose"], horizontal=True)
+opleiding = st.selectbox("Opleiding", sorted(df.opleiding.unique())) if variant == "M5" else None
 if kind == "Historisch":
     y = st.selectbox("Beginjaar overgang", years[:-1])
-    d = df.copy()
+    d = stromen_voor(df, variant)
+    if opleiding is not None:
+        d = d[d.opleiding.eq(opleiding)]
     d["Van"] = states(d, variant).map(" | ".join)
     g = d.groupby("student_id")
     d["Naar"] = g.Van.shift(-1).where(g.studiejaar.shift(-1).eq(d.studiejaar + 1))
@@ -29,7 +32,10 @@ else:
     _, _, mat, r = calculate(df, variant, tr, targets, model, kind == "Validatie")
     notice(r)
     y = st.selectbox("Doeljaar", targets)
-    p = mat[y]
+    p = mat[y] if opleiding is None else mat[y].get(opleiding)
+    if p is None:
+        st.info("Geen studenten bij deze opleiding in de trainjaren.")
+        st.stop()
 st.write(f"{len(p)} statussen")
 s = st.selectbox("Status selecteren", list(p.index))
 richting = st.radio(

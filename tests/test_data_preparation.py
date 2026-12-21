@@ -8,7 +8,7 @@ from markov_chain.data_preparation import (
     prepare_student_data,
     sluit_uit,
 )
-from markov_chain.hierarchisch_model import prepare_hierarchy
+from markov_chain.hierarchisch_model import prepare_hierarchy, stromen_per_opleiding
 from markov_chain.markov_preparation import prepare_markov_data
 
 
@@ -174,3 +174,19 @@ def test_begindatum_per_jaar_opnieuw_gezet(crebo):
     d = prepare_student_data(export, crebo)
     assert not begindatum_betrouwbaar(d)
     assert d[d.studiejaar.eq(2019)].instroom.eq(1).all()
+
+
+def test_opleidingswissel_bij_m5(crebo):
+    """Een wissel is uitstroom bij de oude en instroom bij de nieuwe opleiding."""
+    rijen = [
+        _regel(2019, 1, "01-08-2019", crebo=25168),
+        _regel(2020, 1, "01-08-2019", crebo=25168),
+        _regel(2021, 1, "01-08-2021", crebo=25169, volgnr=2),
+        _regel(2022, 1, "01-08-2021", crebo=25169, volgnr=2),
+    ]
+    d = prepare_hierarchy(prepare_markov_data(prepare_student_data(_export(rijen), crebo)))
+    assert d.instroom.tolist() == [1, 0, 0, 0]
+    assert d.opleidingsjaar.tolist() == ["1", "2", "1", "2"]
+    m5 = stromen_per_opleiding(d)
+    assert m5.instroom.tolist() == [1, 0, 1, 0]
+    assert m5.uitstroom.tolist() == [0, 1, 0, 0]

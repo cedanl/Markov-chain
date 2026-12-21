@@ -60,7 +60,7 @@ def koppel_opleidingsnaam(df: pd.DataFrame, crebo_data: pd.DataFrame) -> pd.Data
     )
     namen = c.dropna(subset=["crebo"]).drop_duplicates("crebo").set_index("crebo").opleidingsnaam
     crebo = pd.to_numeric(df.crebo, errors="coerce").astype("Int64")
-    naam = crebo.map(namen).fillna("Onbekende opleiding")
+    naam = crebo.map(namen.astype(str).str.strip()).fillna("Onbekende opleiding")
     return df.assign(
         crebo=crebo,
         opleidingsnaam=naam,
