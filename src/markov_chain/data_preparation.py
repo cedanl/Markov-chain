@@ -6,14 +6,6 @@ from pathlib import Path
 import pandas as pd
 
 CREBO_PAD = Path(str(files("markov_chain.metadata") / "crebokoppeltabel.xlsx"))
-CREBO_KOLOMMEN = [
-    "crebo",
-    "hoofdgroep",
-    "subgroep",
-    "niveau_beroep",
-    "techniek_indicatie",
-    "sectorkamer",
-]
 
 
 def hernoem_crebotabel(crebo_data: pd.DataFrame) -> pd.DataFrame:
@@ -26,7 +18,35 @@ def hernoem_crebotabel(crebo_data: pd.DataFrame) -> pd.DataFrame:
             "hoofdgroep (gebaseerd op domein+, 24-25)": "hoofdgroep",
             "techniek indicatie": "techniek_indicatie",
             "niveau beroep": "niveau_beroep",
+            "opleidingsnaam (crebonaam)": "opleidingsnaam",
         }
+    )
+
+
+def koppel_opleidingsnaam(df: pd.DataFrame, crebo_data: pd.DataFrame) -> pd.DataFrame:
+    """Zet de opleidingsnaam uit de koppeltabel bij elke inschrijving.
+
+    Crebo's als tekst en als getal koppelen gelijk. Staat een crebo meer dan eens in de
+    koppeltabel, dan telt de eerste regel. Een crebo die niet in de tabel staat krijgt
+    "Onbekende opleiding" als naam.
+
+    Args:
+        df: Inschrijvingen met een kolom crebo.
+        crebo_data: Crebo-koppeltabel met korte kolomnamen.
+
+    Returns:
+        ``df`` met crebo als getal en de kolommen opleidingsnaam en opleiding ("naam (crebo)").
+    """
+    c = crebo_data[["crebo", "opleidingsnaam"]].assign(
+        crebo=lambda t: pd.to_numeric(t.crebo, errors="coerce").astype("Int64")
+    )
+    namen = c.dropna(subset=["crebo"]).drop_duplicates("crebo").set_index("crebo").opleidingsnaam
+    crebo = pd.to_numeric(df.crebo, errors="coerce").astype("Int64")
+    naam = crebo.map(namen).fillna("Onbekende opleiding")
+    return df.assign(
+        crebo=crebo,
+        opleidingsnaam=naam,
+        opleiding=naam + " (" + crebo.astype("string").fillna("geen crebo") + ")",
     )
 
 
@@ -43,7 +63,7 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
 
     Args:
         student_data: Bronexport, één regel per inschrijving per studiejaar.
-        crebo_data: Crebo-koppeltabel.
+        crebo_data: Crebo-koppeltabel, voor de opleidingsnaam.
 
     Returns:
         Opgeschoonde data met de kolommen instroom, doorstroom, uitstroom en jaar_in_groep.
@@ -59,11 +79,8 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
             "Cluster": "cluster",
         }
     )
-    c = hernoem_crebotabel(crebo_data)[CREBO_KOLOMMEN].drop_duplicates()
-    if c.crebo.duplicated().any():
-        raise ValueError("CREBO-koppeltabel bevat meerdere verschillende regels per crebo.")
-    df = df.merge(c, on="crebo", how="left", validate="many_to_one")
-    df = df.loc[df.cluster.ne("Cluster Techniek") & df.crebo.ne(99999)].copy()
+    df = koppel_opleidingsnaam(df, hernoem_crebotabel(crebo_data))
+    df = df.loc[df.cluster.ne("Cluster Techniek") & df.crebo.ne(99999).fillna(True)].copy()
     for col in ["begindatum", "einddatum"]:
         df[col] = pd.to_datetime(df[col], errors="coerce", format="mixed", dayfirst=True)
     df["studiejaar"] = pd.to_numeric(df.studiejaar.astype(str).str[:4], errors="coerce")

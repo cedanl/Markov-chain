@@ -18,7 +18,7 @@ Python 3.13, pandas, numpy, scikit-learn, statsmodels, Streamlit, Plotly.
 │   ├── hierarchisch_model.py   ← variants M1–M4, fit_predict, compare_actual
 │   ├── analyse.py              ← tables and error metrics without Streamlit
 │   ├── synthetisch.py          ← generator for the synthetic demo data
-│   ├── metadata/               ← crebokoppeltabel.xlsx (crebo reference table)
+│   ├── metadata/               ← crebokoppeltabel.xlsx (crebo → opleidingsnaam)
 │   └── app/
 │       ├── main.py             ← entrypoint: page config and st.navigation
 │       ├── ui.py               ← shared UI: data loading, sidebar, charts, downloads
