@@ -5,7 +5,24 @@ from pathlib import Path
 
 import pandas as pd
 
+from markov_chain.inlezen import DataError
+
 CREBO_PAD = Path(str(files("markov_chain.metadata") / "crebokoppeltabel.xlsx"))
+VERPLICHTE_KOLOMMEN = [
+    "Studiejaar",
+    "Deelnemernummer",
+    "begindatum",
+    "einddatum",
+    "niveau",
+    "College",
+]
+# Kolommen die de app kan missen, met de waarde die dan voor elke regel geldt.
+OPTIONELE_KOLOMMEN = {
+    "Volgnummer": 0,
+    "okt_uniek_verbintenis": 0,
+    "crebo": None,
+    "Cluster": None,
+}
 
 
 def hernoem_crebotabel(crebo_data: pd.DataFrame) -> pd.DataFrame:
@@ -50,6 +67,33 @@ def koppel_opleidingsnaam(df: pd.DataFrame, crebo_data: pd.DataFrame) -> pd.Data
     )
 
 
+def controleer_kolommen(data: pd.DataFrame) -> pd.DataFrame:
+    """Zet kolomnamen in de vaste schrijfwijze en vul ontbrekende optionele kolommen aan.
+
+    Hoofdletters en spaties rond een kolomnaam maken niet uit.
+
+    Args:
+        data: Bronexport zoals ingelezen.
+
+    Returns:
+        De export met de vaste kolomnamen en alle optionele kolommen.
+
+    Raises:
+        DataError: Als een verplichte kolom ontbreekt; de melding noemt de kolom.
+    """
+    vast = {k.lower(): k for k in [*VERPLICHTE_KOLOMMEN, *OPTIONELE_KOLOMMEN]}
+    data = data.rename(columns=lambda k: vast.get(str(k).strip().lower(), k))
+    ontbreekt = [k for k in VERPLICHTE_KOLOMMEN if k not in data.columns]
+    if ontbreekt:
+        raise DataError(
+            f"In het bestand ontbreekt {'de kolom' if len(ontbreekt) == 1 else 'de kolommen'} "
+            f"{', '.join(repr(k) for k in ontbreekt)}. Nodig zijn: "
+            f"{', '.join(VERPLICHTE_KOLOMMEN)}. Staat alles in één kolom, sla het bestand "
+            "dan op met komma, puntkomma of tab als scheidingsteken."
+        )
+    return data.assign(**{k: v for k, v in OPTIONELE_KOLOMMEN.items() if k not in data.columns})
+
+
 def lees_crebotabel(pad: Path = CREBO_PAD) -> pd.DataFrame:
     """Lees de meegeleverde crebo-koppeltabel."""
     return hernoem_crebotabel(pd.read_excel(pad))
@@ -67,8 +111,11 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
 
     Returns:
         Opgeschoonde data met de kolommen instroom, doorstroom, uitstroom en jaar_in_groep.
+
+    Raises:
+        DataError: Als een verplichte kolom ontbreekt of geen inschrijving bruikbaar is.
     """
-    df = student_data.copy().rename(
+    df = controleer_kolommen(student_data).rename(
         columns={
             "Deelnemernummer": "student_id",
             "Volgnummer": "volgnummer",
@@ -84,7 +131,6 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
     for col in ["begindatum", "einddatum"]:
         df[col] = pd.to_datetime(df[col], errors="coerce", format="mixed", dayfirst=True)
     df["studiejaar"] = pd.to_numeric(df.studiejaar.astype(str).str[:4], errors="coerce")
-    df["geslaagd"] = pd.to_numeric(df.geslaagd, errors="coerce")
     df = df.dropna(subset=["student_id", "studiejaar", "begindatum", "niveau"]).copy()
     df["studiejaar"] = df.studiejaar.astype(int)
     df["niveau"] = "Niveau" + df.niveau.astype(str).str.extract(r"([1-4])", expand=False)
@@ -93,6 +139,12 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
     df = df[
         (df.begindatum <= df.peildatum) & (df.einddatum.isna() | (df.einddatum > df.peildatum))
     ].copy()
+    if df.empty:
+        raise DataError(
+            "Geen enkele inschrijving loopt op 1 oktober van een studiejaar. Controleer of "
+            "Studiejaar (bijvoorbeeld 2023-2024), begindatum en einddatum (dag-maand-jaar) "
+            "gevuld zijn en niveau een getal van 1 tot en met 4 bevat."
+        )
     df = (
         df.sort_values(
             ["student_id", "studiejaar", "okt_uniek_verbintenis", "begindatum", "volgnummer"]

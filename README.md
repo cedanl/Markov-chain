@@ -18,7 +18,7 @@ De app opent in de browser. Zonder eigen data draait hij op synthetische demodat
 
 ## Eigen data
 
-Zet de export van de instelling als `data/01-raw/user_data/studentdata.csv`. De app gebruikt dat bestand in plaats van de demodata. Het formaat staat in `data/01-raw/demo/synthetisch.csv`: één regel per inschrijving per studiejaar.
+Op het startscherm kies je eigen data of synthetische demodata. Eigen data is een CSV-, Excel- of Numbers-bestand met één regel per inschrijving per studiejaar. Een voorbeeld van het formaat staat in `data/01-raw/demo/synthetisch.csv`.
 
 ## Wat de app laat zien
 

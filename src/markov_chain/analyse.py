@@ -7,6 +7,7 @@ import pandas as pd
 
 from markov_chain.data_preparation import lees_crebotabel, prepare_student_data
 from markov_chain.hierarchisch_model import VARIANTEN, prepare_hierarchy
+from markov_chain.inlezen import lees_bestand
 from markov_chain.markov_preparation import prepare_markov_data
 
 MODELS = {
@@ -25,9 +26,13 @@ LABELS = {
 }
 
 
-def laad_studentdata(pad: Path) -> pd.DataFrame:
-    """Lees een bronexport en bewerk die tot de invoer van het model."""
-    ruw = pd.read_csv(pad, low_memory=False)
+def laad_studentdata(bron: Path | bytes) -> pd.DataFrame:
+    """Lees een bronexport (pad of geüpload bestand) en bewerk die tot de invoer van het model.
+
+    Raises:
+        DataError: Met een Nederlandse melding als het bestand niet bruikbaar is.
+    """
+    ruw = lees_bestand(bron)
     return prepare_hierarchy(prepare_markov_data(prepare_student_data(ruw, lees_crebotabel())))
 
 

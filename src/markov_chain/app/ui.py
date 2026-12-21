@@ -9,35 +9,54 @@ import streamlit as st
 
 from markov_chain.analyse import LABELS, MODELS, laad_studentdata
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
+from markov_chain.inlezen import DataError
 from markov_chain.synthetisch import DEMO_PAD
 
-EIGEN_DATA_PAD = DEMO_PAD.parents[1] / "user_data" / "studentdata.csv"
+DATA = "data"  # gekozen databron: {"label", "sleutel", "bron"}
 
 
-def data_pad() -> Path:
-    """Eigen data als die er staat, anders de synthetische demodata."""
-    return EIGEN_DATA_PAD if EIGEN_DATA_PAD.exists() else DEMO_PAD
+@st.cache_data(show_spinner="Studentdata inlezen...", max_entries=3)
+def load(sleutel: str, _bron: Path | bytes) -> pd.DataFrame:
+    """Lees en bewerk de studentdata; ``sleutel`` bepaalt wanneer opnieuw wordt ingelezen."""
+    df = laad_studentdata(_bron)
+    years = sorted(map(int, df.studiejaar.unique()))
+    if len(years) < 6 or years != list(range(years[0], years[-1] + 1)):
+        raise DataError(
+            f"Het bestand bevat de studiejaren {', '.join(map(str, years))}. "
+            "Nodig zijn minstens zes opeenvolgende studiejaren zonder gat."
+        )
+    return df
 
 
-@st.cache_data
-def load(csv: str, mtime: int) -> pd.DataFrame:
-    """Lees en bewerk de studentdata; ``mtime`` ververst de cache bij een nieuw bestand."""
-    return laad_studentdata(Path(csv))
+def kies_data(label: str, sleutel: str, bron: Path | bytes) -> bool:
+    """Lees de data in en onthoud de keuze; toont een melding als dat niet lukt."""
+    try:
+        load(sleutel, bron)
+    except DataError as e:
+        st.error(str(e))
+        return False
+    except Exception:
+        st.error(
+            "Het bestand kan niet worden verwerkt. Controleer of het één regel per inschrijving "
+            "per studiejaar bevat, met de kolommen zoals in de demodata."
+        )
+        return False
+    st.session_state[DATA] = {"label": label, "sleutel": sleutel, "bron": bron}
+    st.session_state["naar_overzicht"] = True
+    return True
+
+
+def kies_demodata() -> bool:
+    """Kies de synthetische demodata."""
+    return kies_data("Synthetische demodata", f"demo-{DEMO_PAD.stat().st_mtime_ns}", DEMO_PAD)
 
 
 def setup() -> tuple:
-    """Laad de data en toon de zijbalk met modelinstellingen."""
-    try:
-        pad = data_pad()
-        df = load(str(pad), pad.stat().st_mtime_ns)
-        years = sorted(map(int, df.studiejaar.unique()))
-        if len(years) < 6 or years != list(range(years[0], years[-1] + 1)):
-            raise ValueError("Minimaal zes opeenvolgende studiejaren vereist.")
-    except Exception as e:
-        st.error(str(e))
-        st.stop()
-    if pad != EIGEN_DATA_PAD:
-        st.sidebar.info("Synthetische demodata")
+    """Haal de gekozen data op en toon de zijbalk met modelinstellingen."""
+    keuze = st.session_state[DATA]
+    df = load(keuze["sleutel"], keuze["bron"])
+    years = sorted(map(int, df.studiejaar.unique()))
+    st.sidebar.caption(f"Data: {keuze['label']}")
     st.sidebar.header("Modelinstellingen")
     # Widgetwaarden opnieuw toewijzen, zodat ze bewaard blijven bij wisselen van pagina.
     for key in ["variant", "train_start", "train_end", "method", "horizon", "corona_pct"]:
