@@ -1,5 +1,6 @@
 """Opschonen van de bronexport van een instelling."""
 
+from collections.abc import Sequence
 from importlib.resources import files
 from pathlib import Path
 
@@ -94,6 +95,24 @@ def controleer_kolommen(data: pd.DataFrame) -> pd.DataFrame:
     return data.assign(**{k: v for k, v in OPTIONELE_KOLOMMEN.items() if k not in data.columns})
 
 
+def sluit_uit(
+    export: pd.DataFrame, clusters: Sequence[str] = (), crebos: Sequence[int] = ()
+) -> tuple[pd.DataFrame, int]:
+    """Laat inschrijvingen in de gekozen clusters of met de gekozen crebo's weg.
+
+    Args:
+        export: Bronexport met vaste kolomnamen (zie ``controleer_kolommen``).
+        clusters: Clusters die niet meetellen.
+        crebos: Crebo's die niet meetellen.
+
+    Returns:
+        De export zonder die inschrijvingen, en het aantal studenten met minstens één
+        weggelaten inschrijving.
+    """
+    weg = export.Cluster.isin(clusters) | pd.to_numeric(export.crebo, errors="coerce").isin(crebos)
+    return export[~weg], export.loc[weg, "Deelnemernummer"].nunique()
+
+
 def lees_crebotabel(pad: Path = CREBO_PAD) -> pd.DataFrame:
     """Lees de meegeleverde crebo-koppeltabel."""
     return hernoem_crebotabel(pd.read_excel(pad))
@@ -127,7 +146,6 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
         }
     )
     df = koppel_opleidingsnaam(df, hernoem_crebotabel(crebo_data))
-    df = df.loc[df.cluster.ne("Cluster Techniek") & df.crebo.ne(99999).fillna(True)].copy()
     for col in ["begindatum", "einddatum"]:
         df[col] = pd.to_datetime(df[col], errors="coerce", format="mixed", dayfirst=True)
     df["studiejaar"] = pd.to_numeric(df.studiejaar.astype(str).str[:4], errors="coerce")

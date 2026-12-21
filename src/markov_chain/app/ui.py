@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from markov_chain.analyse import LABELS, MODELS, laad_studentdata
+from markov_chain.analyse import LABELS, MODELS, bereid_voor, filteropties, lees_export
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
 from markov_chain.inlezen import DataError
 from markov_chain.synthetisch import DEMO_PAD
@@ -15,17 +15,28 @@ from markov_chain.synthetisch import DEMO_PAD
 DATA = "data"  # gekozen databron: {"label", "sleutel", "bron"}
 
 
+FILTERS = ["uit_clusters", "uit_crebos"]
+
+
 @st.cache_data(show_spinner="Studentdata inlezen...", max_entries=3)
-def load(sleutel: str, _bron: Path | bytes) -> pd.DataFrame:
-    """Lees en bewerk de studentdata; ``sleutel`` bepaalt wanneer opnieuw wordt ingelezen."""
-    df = laad_studentdata(_bron)
+def load_export(sleutel: str, _bron: Path | bytes) -> pd.DataFrame:
+    """Lees het bestand; ``sleutel`` bepaalt wanneer opnieuw wordt ingelezen."""
+    return lees_export(_bron)
+
+
+@st.cache_data(show_spinner="Studentdata bewerken...", max_entries=6)
+def load(
+    sleutel: str, _bron: Path | bytes, clusters: tuple = (), crebos: tuple = ()
+) -> tuple[pd.DataFrame, int]:
+    """Modelinvoer zonder de gekozen clusters en crebo's, en het aantal weggelaten studenten."""
+    df, weg = bereid_voor(load_export(sleutel, _bron), clusters, crebos)
     years = sorted(map(int, df.studiejaar.unique()))
     if len(years) < 6 or years != list(range(years[0], years[-1] + 1)):
         raise DataError(
-            f"Het bestand bevat de studiejaren {', '.join(map(str, years))}. "
+            f"De data bevat de studiejaren {', '.join(map(str, years))}. "
             "Nodig zijn minstens zes opeenvolgende studiejaren zonder gat."
         )
-    return df
+    return df, weg
 
 
 def kies_data(label: str, sleutel: str, bron: Path | bytes) -> bool:
@@ -42,6 +53,8 @@ def kies_data(label: str, sleutel: str, bron: Path | bytes) -> bool:
         )
         return False
     st.session_state[DATA] = {"label": label, "sleutel": sleutel, "bron": bron}
+    for key in FILTERS:
+        st.session_state.pop(key, None)
     st.session_state["naar_overzicht"] = True
     return True
 
@@ -54,14 +67,34 @@ def kies_demodata() -> bool:
 def setup() -> tuple:
     """Haal de gekozen data op en toon de zijbalk met modelinstellingen."""
     keuze = st.session_state[DATA]
-    df = load(keuze["sleutel"], keuze["bron"])
-    years = sorted(map(int, df.studiejaar.unique()))
-    st.sidebar.caption(f"Data: {keuze['label']}")
-    st.sidebar.header("Modelinstellingen")
     # Widgetwaarden opnieuw toewijzen, zodat ze bewaard blijven bij wisselen van pagina.
-    for key in ["variant", "train_start", "train_end", "method", "horizon", "corona_pct"]:
+    for key in [*FILTERS, "variant", "train_start", "train_end", "method", "horizon", "corona_pct"]:
         if key in st.session_state:
             st.session_state[key] = st.session_state[key]
+    st.sidebar.caption(f"Data: {keuze['label']}")
+    clusters, opleidingen = filteropties(load_export(keuze["sleutel"], keuze["bron"]))
+    with st.sidebar.expander("Niet meetellen"):
+        uit_clusters = st.multiselect(
+            "Clusters", clusters, key="uit_clusters", placeholder="Alles telt mee"
+        )
+        uit_crebos = st.multiselect(
+            "Opleidingen",
+            list(opleidingen),
+            format_func=opleidingen.get,
+            key="uit_crebos",
+            placeholder="Alles telt mee",
+        )
+    try:
+        df, weg = load(keuze["sleutel"], keuze["bron"], tuple(uit_clusters), tuple(uit_crebos))
+    except DataError as e:
+        st.error(f"{e} Laat minder clusters of opleidingen weg.")
+        st.stop()
+    if weg:
+        st.sidebar.caption(f"Niet meegeteld: {weg:,} studenten over alle jaren".replace(",", "."))
+    years = sorted(map(int, df.studiejaar.unique()))
+    if st.session_state.get("train_start") not in years[:-3]:
+        st.session_state.pop("train_start", None)
+    st.sidebar.header("Modelinstellingen")
     variant = st.sidebar.selectbox(
         "Statusindeling", list(VARIANTEN), index=3, format_func=LABELS.get, key="variant"
     )
