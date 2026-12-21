@@ -59,3 +59,10 @@ def test_filteropties_en_weglaten_demodata():
     zonder, weg = bereid_voor(export, ["Cluster Techniek"])
     assert geen == 0 and weg > 0
     assert "College Techniek" in set(alles.college) - set(zonder.college)
+
+
+def test_onbetrouwbare_begindatum_laat_eerste_jaar_weg():
+    export = lees_export(DEMO_PAD)
+    export = export.assign(begindatum="01-08-" + export.Studiejaar.str[:4])
+    df, _ = bereid_voor(export)
+    assert df.studiejaar.min() == 2016

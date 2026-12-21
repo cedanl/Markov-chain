@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from markov_chain.analyse import LABELS, MODELS, bereid_voor, filteropties, lees_export
+from markov_chain.data_preparation import begindatum_betrouwbaar
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict
 from markov_chain.inlezen import DataError
 from markov_chain.synthetisch import DEMO_PAD
@@ -91,6 +92,11 @@ def setup() -> tuple:
         st.stop()
     if weg:
         st.sidebar.caption(f"Niet meegeteld: {weg:,} studenten over alle jaren".replace(",", "."))
+    if not begindatum_betrouwbaar(df):
+        st.sidebar.caption(
+            "De begindatum lijkt per studiejaar opnieuw gezet. Daarom is niet te zien wie in het "
+            "eerste datajaar nieuw was; dat jaar telt niet mee."
+        )
     years = sorted(map(int, df.studiejaar.unique()))
     if st.session_state.get("train_start") not in years[:-3]:
         st.session_state.pop("train_start", None)

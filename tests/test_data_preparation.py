@@ -2,7 +2,14 @@
 
 import pandas as pd
 
-from markov_chain.data_preparation import koppel_opleidingsnaam, prepare_student_data, sluit_uit
+from markov_chain.data_preparation import (
+    begindatum_betrouwbaar,
+    koppel_opleidingsnaam,
+    prepare_student_data,
+    sluit_uit,
+)
+from markov_chain.hierarchisch_model import prepare_hierarchy
+from markov_chain.markov_preparation import prepare_markov_data
 
 
 def _export(rijen):
@@ -132,3 +139,38 @@ def test_onbekende_of_lege_crebo():
 def test_regels_zonder_crebo_blijven_in_de_data(crebo):
     export = _export([_regel(2020, 1, "01-08-2020", crebo="")])
     assert len(prepare_student_data(export, crebo)) == 1
+
+
+def _anna_en_bram():
+    """Anna begon in 2017, vóór de data (2019–2021); Bram begint in 2019."""
+    rijen = [_regel(j, 1, "01-08-2017") for j in (2019, 2020, 2021)]
+    rijen += [_regel(j, 2, "01-08-2019") for j in (2019, 2020)]
+    # Doorstromers met een begindatum in een eerder jaar maken de begindatum betrouwbaar.
+    rijen += [_regel(j, 10 + k, "01-08-2018") for k in range(3) for j in (2019, 2020)]
+    return _export(rijen)
+
+
+def test_eerder_begonnen_student_is_geen_instroom(crebo):
+    d = prepare_student_data(_anna_en_bram(), crebo).set_index(["student_id", "studiejaar"])
+    assert d.loc[(1, 2019), ["instroom", "doorstroom"]].tolist() == [0, 1]
+    assert d.loc[(2, 2019), ["instroom", "doorstroom"]].tolist() == [1, 0]
+    assert d.loc[1].jaar_in_groep.tolist() == [3, 4, 5]
+    assert d.loc[2].jaar_in_groep.tolist() == [1, 2]
+
+
+def test_jaartelling_per_indeling_gaat_uit_van_begindatum(crebo):
+    d = prepare_hierarchy(prepare_markov_data(prepare_student_data(_anna_en_bram(), crebo)))
+    anna = d[d.student_id.eq(1)]
+    assert anna.jaar_in_traject.tolist() == [3, 4, 5]
+    assert anna.status.tolist() == ["jaar_3", "jaar_>3", "jaar_>3"]
+    assert anna.collegejaar.tolist() == ["3", "4", "5"]
+    assert anna.instellingsjaar.tolist() == ["3", "4", "5"]
+    assert not anna.markov_status.str.endswith("_nieuw").any()
+
+
+def test_begindatum_per_jaar_opnieuw_gezet(crebo):
+    rijen = [_regel(j, s, f"01-08-{j}") for s in (1, 2, 3) for j in (2019, 2020, 2021)]
+    export = _export(rijen)
+    d = prepare_student_data(export, crebo)
+    assert not begindatum_betrouwbaar(d)
+    assert d[d.studiejaar.eq(2019)].instroom.eq(1).all()
