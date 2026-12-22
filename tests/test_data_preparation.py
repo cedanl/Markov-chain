@@ -7,6 +7,7 @@ from markov_chain.data_preparation import (
     begindatum_betrouwbaar,
     koppel_opleidingsnaam,
     lees_datum,
+    onbruikbare_regels,
     prepare_student_data,
     sluit_uit,
 )
@@ -221,3 +222,29 @@ def test_opleidingswissel_bij_m5(crebo):
     m5 = stromen_per_opleiding(d)
     assert m5.instroom.tolist() == [1, 0, 1, 0]
     assert m5.uitstroom.tolist() == [0, 1, 0, 0]
+
+
+@pytest.mark.parametrize("niveau", ["Entree", "entree", "Niveau 1 Entree", "1"])
+def test_entree_is_niveau_1(crebo, niveau):
+    export = _export([_regel(2020, 1, "01-08-2020")])
+    export["niveau"] = niveau
+    assert prepare_student_data(export, crebo).niveau.tolist() == ["Niveau1"]
+
+
+def test_onbruikbare_regels_per_reden(crebo):
+    export = _export(
+        [
+            _regel(2020, 1, "01-08-2020"),
+            _regel(2020, 2, ""),
+            _regel(2020, 3, "01-08-2020"),
+            _regel(2020, 4, "01-08-2020"),
+        ]
+    )
+    export.loc[2, "niveau"] = "5"
+    export.loc[3, "Studiejaar"] = ""
+    assert onbruikbare_regels(export) == {
+        "zonder begindatum": 1,
+        "zonder niveau 1 tot en met 4": 1,
+        "zonder studiejaar": 1,
+    }
+    assert prepare_student_data(export, crebo).student_id.tolist() == [1]

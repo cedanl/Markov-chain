@@ -11,6 +11,7 @@ from markov_chain.data_preparation import (
     controleer_kolommen,
     koppel_opleidingsnaam,
     lees_crebotabel,
+    onbruikbare_regels,
     prepare_student_data,
     sluit_uit,
 )
@@ -64,6 +65,21 @@ def bereid_voor(
     if not begindatum_betrouwbaar(df):
         df = df[df.studiejaar.gt(df.studiejaar.min())].reset_index(drop=True)
     return df, weg
+
+
+def niet_meegeteld(export: pd.DataFrame) -> str:
+    """Zin over de inschrijvingen die niet meetellen, of leeg als alles meetelt."""
+    redenen = onbruikbare_regels(export)
+    if not redenen:
+        return ""
+
+    def getal(n: int) -> str:
+        return f"{n:,}".replace(",", ".")
+
+    totaal = sum(redenen.values())
+    delen = ", ".join(f"{getal(n)} {reden}" for reden, n in redenen.items())
+    woord = "inschrijving telt" if totaal == 1 else "inschrijvingen tellen"
+    return f"{getal(totaal)} {woord} niet mee: {delen}."
 
 
 def laad_studentdata(bron: Path | bytes) -> pd.DataFrame:

@@ -14,6 +14,7 @@ from markov_chain.analyse import (
     history_per_groep,
     indelingsgroep,
     lees_export,
+    niet_meegeteld,
     sprongen,
 )
 from markov_chain.hierarchisch_model import (
@@ -137,3 +138,23 @@ def test_sprongen_boven_20_procent():
     # 100 → 119 blijft onder de grens, 119 → 150 niet; vanaf 0 is geen percentage te geven.
     assert s[["Studiejaar", "Stroom"]].values.tolist() == [[2026, "Totaal"]]
     assert s["Verandering (%)"].round(1).tolist() == [26.1]
+
+
+def test_niet_meegeteld():
+    export = pd.DataFrame(
+        {
+            "Studiejaar": ["2020-2021"] * 3,
+            "Deelnemernummer": [1, 2, 3],
+            "begindatum": ["01-08-2020", "", ""],
+            "einddatum": [""] * 3,
+            "niveau": ["Niveau3", "Niveau3", "Niveau9"],
+            "College": ["A"] * 3,
+        }
+    )
+    assert niet_meegeteld(export) == ("2 inschrijvingen tellen niet mee: 2 zonder begindatum.")
+    assert niet_meegeteld(export.iloc[:1]) == ""
+
+
+@pytest.mark.parametrize("variant", ["M1", "M2", "M3", "M4"])
+def test_geen_behoudstatus_voor_lege_statussen(demo, variant):
+    assert fit_predict(demo, variant, TRAIN, TEST, "stationair", True)[3] == []

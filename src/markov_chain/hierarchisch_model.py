@@ -213,7 +213,9 @@ def _fit_predict(
         return a / a.sum(axis=1, keepdims=True)
 
     base = normalize(pooled)
-    fallback = [s for i, s in enumerate(ss[:-1]) if not pooled[i].sum()]
+    # Alleen statussen uit de data: de aangevulde bestaande varianten (zoals jaar 1 |
+    # bestaand) blijven leeg, daar verandert de behoudstatus niets.
+    fallback = [s for i, s in enumerate(ss[:-1]) if not pooled[i].sum() and s in observed]
     den = counts.sum(axis=2)
     probs = np.divide(
         counts, den[:, :, None], out=np.full_like(counts, np.nan), where=den[:, :, None] > 0

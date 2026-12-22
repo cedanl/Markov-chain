@@ -118,6 +118,59 @@ def lees_crebotabel(pad: Path = CREBO_PAD) -> pd.DataFrame:
     return hernoem_crebotabel(pd.read_excel(pad))
 
 
+# Waarom een inschrijving niet meetelt; bij meer redenen telt de eerste.
+REDENEN = {
+    "student_id": "zonder deelnemernummer",
+    "studiejaar": "zonder studiejaar",
+    "begindatum": "zonder begindatum",
+    "niveau": "zonder niveau 1 tot en met 4",
+}
+
+
+def _lees_velden(student_data: pd.DataFrame) -> pd.DataFrame:
+    """Vaste kolomnamen, datums, studiejaar als getal en niveau als Niveau1–Niveau4.
+
+    Entree telt als niveau 1. Wat niet te lezen is, wordt leeg.
+    """
+    df = controleer_kolommen(student_data).rename(
+        columns={
+            "Deelnemernummer": "student_id",
+            "Volgnummer": "volgnummer",
+            "Studiejaar": "studiejaar",
+            "Deelnemer_geslacht": "geslacht",
+            "Leerweg": "leerweg_inschrijving",
+            "College": "college",
+            "Cluster": "cluster",
+        }
+    )
+    for col in ["begindatum", "einddatum"]:
+        df[col] = lees_datum(df[col], col)
+    df["studiejaar"] = pd.to_numeric(df.studiejaar.astype(str).str[:4], errors="coerce")
+    niveau = df.niveau.astype("string").str.lower().str.replace("entree", "1")
+    df["niveau"] = "Niveau" + niveau.str.extract(r"([1-4])", expand=False)
+    return df
+
+
+def _reden_onbruikbaar(df: pd.DataFrame) -> pd.Series:
+    """Per regel de reden dat die niet meetelt, of leeg als de regel bruikbaar is."""
+    reden = pd.Series(pd.NA, index=df.index, dtype="string")
+    for kolom, tekst in reversed(REDENEN.items()):
+        reden[df[kolom].isna()] = tekst
+    return reden
+
+
+def onbruikbare_regels(student_data: pd.DataFrame) -> dict[str, int]:
+    """Hoeveel inschrijvingen niet meetellen, per reden.
+
+    Args:
+        student_data: Bronexport, één regel per inschrijving per studiejaar.
+
+    Returns:
+        Per reden (zie ``REDENEN``) het aantal regels; alleen redenen die voorkomen.
+    """
+    return _reden_onbruikbaar(_lees_velden(student_data)).value_counts().to_dict()
+
+
 def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -> pd.DataFrame:
     """Maak van een bronexport één regel per student per studiejaar.
 
@@ -134,25 +187,9 @@ def prepare_student_data(student_data: pd.DataFrame, crebo_data: pd.DataFrame) -
     Raises:
         DataError: Als een verplichte kolom ontbreekt of geen inschrijving bruikbaar is.
     """
-    df = controleer_kolommen(student_data).rename(
-        columns={
-            "Deelnemernummer": "student_id",
-            "Volgnummer": "volgnummer",
-            "Studiejaar": "studiejaar",
-            "Deelnemer_geslacht": "geslacht",
-            "Leerweg": "leerweg_inschrijving",
-            "College": "college",
-            "Cluster": "cluster",
-        }
-    )
-    df = koppel_opleidingsnaam(df, hernoem_crebotabel(crebo_data))
-    for col in ["begindatum", "einddatum"]:
-        df[col] = lees_datum(df[col], col)
-    df["studiejaar"] = pd.to_numeric(df.studiejaar.astype(str).str[:4], errors="coerce")
-    df = df.dropna(subset=["student_id", "studiejaar", "begindatum", "niveau"]).copy()
+    df = koppel_opleidingsnaam(_lees_velden(student_data), hernoem_crebotabel(crebo_data))
+    df = df[_reden_onbruikbaar(df).isna()].copy()
     df["studiejaar"] = df.studiejaar.astype(int)
-    df["niveau"] = "Niveau" + df.niveau.astype(str).str.extract(r"([1-4])", expand=False)
-    df = df[df.niveau.isin(["Niveau1", "Niveau2", "Niveau3", "Niveau4"])].copy()
     df["peildatum"] = pd.to_datetime(df.studiejaar.astype(str) + "-10-01")
     df = df[
         (df.begindatum <= df.peildatum) & (df.einddatum.isna() | (df.einddatum > df.peildatum))

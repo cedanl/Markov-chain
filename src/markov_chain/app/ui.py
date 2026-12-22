@@ -21,6 +21,7 @@ from markov_chain.analyse import (
     history_per_groep,
     indelingsgroep,
     lees_export,
+    niet_meegeteld,
     sprongen,
 )
 from markov_chain.data_preparation import begindatum_betrouwbaar
@@ -38,6 +39,12 @@ FILTERS = ["uit_clusters", "uit_crebos"]
 def load_export(sleutel: str, _bron: Path | bytes) -> pd.DataFrame:
     """Lees het bestand; ``sleutel`` bepaalt wanneer opnieuw wordt ingelezen."""
     return lees_export(_bron)
+
+
+@st.cache_data(max_entries=3)
+def load_niet_meegeteld(sleutel: str, _bron: Path | bytes) -> str:
+    """``niet_meegeteld`` met cache."""
+    return niet_meegeteld(load_export(sleutel, _bron))
 
 
 @st.cache_data(show_spinner="Studentdata bewerken...", max_entries=6)
@@ -105,6 +112,8 @@ def setup() -> tuple:
     except DataError as e:
         st.error(f"{e} Laat minder clusters of opleidingen weg.")
         st.stop()
+    if melding := load_niet_meegeteld(keuze["sleutel"], keuze["bron"]):
+        st.sidebar.warning(melding)
     if weg:
         st.sidebar.caption(f"Niet meegeteld: {weg:,} studenten over alle jaren".replace(",", "."))
     if not begindatum_betrouwbaar(df):
@@ -292,8 +301,9 @@ def notice(repairs: list) -> None:
     """Waarschuw als statussen zonder data een behoudstatus kregen."""
     if repairs:
         st.warning(
-            f"{len(repairs)} model-statusrijen zonder bruikbare kansen kregen een "
-            "behoudstatus als fallback. Zie Modeluitleg."
+            f"Voor {len(repairs)} {'status' if len(repairs) == 1 else 'statussen'} zijn in de "
+            "trainjaren geen overgangen te zien. Het model neemt aan dat die studenten in "
+            "dezelfde status blijven. Zie Modeluitleg."
         )
 
 
