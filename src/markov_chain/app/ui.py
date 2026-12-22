@@ -288,20 +288,12 @@ def download(tables: dict[str, pd.DataFrame], name: str) -> None:
     st.download_button("Download Excel", b.getvalue(), name + ".xlsx")
 
 
-def notice(ingrepen: dict) -> None:
-    """Toon waar het model moest ingrijpen: behoudstatussen en afgekapte trendkansen."""
-    if ingrepen["behoud"]:
+def notice(repairs: list) -> None:
+    """Waarschuw als statussen zonder data een behoudstatus kregen."""
+    if repairs:
         st.warning(
-            f"{len(ingrepen['behoud'])} model-statusrijen zonder bruikbare kansen kregen een "
+            f"{len(repairs)} model-statusrijen zonder bruikbare kansen kregen een "
             "behoudstatus als fallback. Zie Modeluitleg."
-        )
-    if ingrepen["afgekapt"]:
-        deel = 100 * ingrepen["afgekapt"] / ingrepen["geschat"]
-        st.warning(
-            f"Bij {ingrepen['afgekapt']} van de {ingrepen['geschat']} kansen die met een trend "
-            f"zijn geschat ({deel:.0f}%) kwam de trend onder 0% of boven 100% uit. Die kansen "
-            "zijn teruggezet naar 0% of 100%. Hoe vaker dit gebeurt, hoe minder betrouwbaar de "
-            "trend. Vergelijk de methoden op de pagina Modelvalidatie."
         )
 
 

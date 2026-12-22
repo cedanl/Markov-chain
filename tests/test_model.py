@@ -130,14 +130,6 @@ def test_foutmarge_per_opleiding(demo):
     assert (m["Foutmarge (studenten)"] >= 0).all() and (m["Foutmarge (%)"] >= 0).all()
 
 
-@pytest.mark.parametrize("variant", ["M4", "M5"])
-def test_afgekapte_trendkansen_worden_geteld(demo, variant):
-    ingrepen = fit_predict(demo, variant, TRAIN, TEST, "regressie", True)[3]
-    assert 0 < ingrepen["afgekapt"] < ingrepen["geschat"]
-    stationair = fit_predict(demo, variant, TRAIN, TEST, "stationair", True)[3]
-    assert stationair["geschat"] == stationair["afgekapt"] == 0
-
-
 def test_sprongen_boven_20_procent():
     h = pd.DataFrame({"Studiejaar": [2023, 2024], "Totaal": [100, 100], "Instroom": [0, 0]})
     p = pd.DataFrame({"Studiejaar": [2025, 2026], "Totaal": [119, 150], "Instroom": [5, 5]})
