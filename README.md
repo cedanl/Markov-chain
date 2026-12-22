@@ -1,6 +1,6 @@
 # Markov-chain
 
-Prognose van het aantal mbo-studenten per studiejaar: hoeveel studenten instromen, doorstromen en uitstromen, voor de instelling als geheel, per niveau en per college. De app leert uit eerdere jaren hoe studenten van het ene jaar naar het volgende gaan, en toetst die voorspelling op jaren waarvan de uitkomst al bekend is.
+Prognose van het aantal mbo-studenten per studiejaar: hoeveel studenten doorstromen en uitstromen, en hoeveel er in totaal ingeschreven staan, voor de instelling als geheel, per niveau en per college. De instroom is die van het laatste bekende jaar. De app leert uit eerdere jaren hoe studenten van het ene jaar naar het volgende gaan, en toetst die voorspelling op jaren waarvan de uitkomst al bekend is.
 
 ![Overzicht van de app](docs/images/overzicht.png)
 

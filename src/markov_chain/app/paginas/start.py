@@ -18,12 +18,13 @@ st.html(
         <span style="display:inline-block; background:#3D68EC; color:#FFFFFF;
             border-radius:9999px; padding:0.3rem 0.9rem; font-size:0.78rem; font-weight:600;
             letter-spacing:0.08em; text-transform:uppercase;">
-          Instroom · doorstroom · uitstroom</span>
+          Doorstroom · uitstroom · totaal</span>
         <h1 style="margin:0.9rem 0 0.6rem; font-size:2.75rem; font-weight:600;
             line-height:1.15;">Studentenprognose MBO</h1>
-        <p style="font-size:1.1rem; margin:0;">Voorspel instroom, doorstroom en uitstroom van
-          mbo-studenten met een Markov-model. Alles draait op deze computer; er gaat geen
-          studentdata naar buiten.</p>
+        <p style="font-size:1.1rem; margin:0;">Voorspel hoeveel mbo-studenten doorstromen en
+          uitstromen, en hoeveel er in totaal ingeschreven staan. De instroom is die van het
+          laatste bekende jaar. Alles draait op deze computer; er gaat geen studentdata naar
+          buiten.</p>
       </div>
       <img src="data:image/svg+xml;base64,{ILLUSTRATIE}" alt=""
         style="width:min(280px, 100%); flex:0 0 auto;">

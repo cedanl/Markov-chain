@@ -24,6 +24,9 @@ p = forecast_table(f, e)
 y = st.selectbox("Prognosejaar", targets)
 for c, k in zip(st.columns(4), ["Totaal", "Instroom", "Doorstroom", "Uitstroom"]):
     c.metric(k, f"{p.loc[p.Studiejaar.eq(y), k].iloc[0]:,.0f}", border=True)
+st.caption(
+    "Instroom: die van het laatste bekende jaar. Het model voorspelt doorstroom en uitstroom."
+)
 marge = marges(df, train, test, model) if variant == "M5" else None
 groepsgrafiek(df, years, f, e, variant, "prognose", marge)
 st.dataframe(p.round(2), hide_index=True)

@@ -1,7 +1,7 @@
 # Markov-chain
 
 ## Overview
-Streamlit-app die instroom, doorstroom en uitstroom van mbo-studenten voorspelt met Markov-ketens: per student per studiejaar een status, overgangskansen uit eerdere jaren, en validatie op bekende testjaren.
+Streamlit-app die doorstroom, uitstroom en het totaal aantal mbo-studenten voorspelt met Markov-ketens (instroom: herhaling van het laatste bekende jaar): per student per studiejaar een status, overgangskansen uit eerdere jaren, en validatie op bekende testjaren.
 
 ## Standards
 Follow CEDA technical standards: https://github.com/cedanl/.github/tree/main/standards/README.md
