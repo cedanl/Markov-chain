@@ -31,7 +31,7 @@ M5 rekent per opleiding apart en telt de uitkomsten op. Een wissel van opleiding
 - Lineaire regressie: trend per overgangskans met jaargewichten.
 - Exponential smoothing: afgevlakte trend; bij coronacorrectie worden afwijkingen rond het gewogen gemiddelde aangepast. Dit is geen rechtstreeks gewogen smoothing. Bij onvoldoende waarnemingen wordt de gezamenlijke kans gebruikt.
 
-Geeft een trend een kans onder 0% of boven 100%, dan zet het model die op 0% of 100%. Welke methode het best voorspelt, staat op de pagina Modelvalidatie. Een prognose die in een jaar meer dan 20% afwijkt van het jaar ervoor krijgt ook een melding. Bij M5 geldt die controle alleen voor het totaal.
+Geeft een trend een kans onder 0% of boven 100%, dan zet het model die op 0% of 100%. Welke methode het best voorspelt, staat op de pagina Modelvalidatie. Een prognose die in een jaar meer dan 20% afwijkt van het jaar ervoor krijgt een melding. Bij M5 geldt die controle alleen voor het totaal.
 
 ### Validatie en prognose
 Training gebruikt uitsluitend overgangen binnen de trainingsperiode. De voorspelde populatie wordt gebruikt voor het volgende testjaar. Werkelijke instroom wordt toegevoegd tijdens validatie; bij toekomstprognoses wordt de laatste bekende instroom herhaald. Alleen doorstroom en uitstroom worden gevalideerd. De definitieve prognose gebruikt alle historische jaren.
