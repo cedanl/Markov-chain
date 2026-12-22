@@ -7,3 +7,7 @@ __pycache__/
 data/01-raw/*
 !data/01-raw/demo/
 !data/01-raw/demo/**
+
+# Demo-video: tussenbestanden en video's niet in git
+demo-video/build/
+demo-video/*.mp4
