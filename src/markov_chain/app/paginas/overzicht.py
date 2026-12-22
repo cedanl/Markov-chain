@@ -1,7 +1,7 @@
 import streamlit as st
 
 from markov_chain.analyse import LABELS, MODELS, forecast_table, history
-from markov_chain.app.ui import calculate, groepsgrafiek, marges, notice, setup
+from markov_chain.app.ui import calculate, groepsgrafiek, marges, notice, setup, sprongcontrole
 
 df, years, train, test, model, horizon, variant = setup()
 st.title("Studentenprognose MBO")
@@ -11,6 +11,7 @@ f, e, _, r = calculate(
     df, variant, years, list(range(years[-1] + 1, years[-1] + horizon + 1)), model
 )
 notice(r)
+sprongcontrole(df, years, f, e, variant)
 p = forecast_table(f, e)
 for c, k in zip(st.columns(4), ["Totaal", "Instroom", "Doorstroom", "Uitstroom"]):
     c.metric(f"{k} {years[-1]}", f"{h.iloc[-1][k]:,.0f}")

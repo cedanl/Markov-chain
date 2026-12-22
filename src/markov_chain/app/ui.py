@@ -17,9 +17,11 @@ from markov_chain.analyse import (
     forecast_table,
     foutmarge_per_opleiding,
     groepsnaam,
+    history,
     history_per_groep,
     indelingsgroep,
     lees_export,
+    sprongen,
 )
 from markov_chain.data_preparation import begindatum_betrouwbaar
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict, stromen_voor
@@ -293,3 +295,19 @@ def notice(repairs: list) -> None:
             f"{len(repairs)} model-statusrijen zonder bruikbare kansen kregen een "
             "behoudstatus als fallback. Zie Modeluitleg."
         )
+
+
+def sprongcontrole(df, years, f, e, variant) -> None:
+    """Waarschuw bij een prognose die meer dan 20% afwijkt van het jaar ervoor."""
+    # Bij M5 tellen instroom en uitstroom wissels tussen opleidingen mee; de historie niet.
+    stromen = ["Totaal"] if variant == "M5" else STROMEN
+    s = sprongen(history(df, years), forecast_table(f, e), stromen)
+    if s.empty:
+        return
+    st.warning(
+        "De prognose verandert in een jaar meer dan 20%. Controleer of dat klopt: "
+        + "; ".join(
+            f"{r.Stroom} {r.Studiejaar}: {r['Verandering (%)']:+.0f}%" for _, r in s.iterrows()
+        )
+        + "."
+    )
