@@ -1,6 +1,7 @@
 """Rekenregels van het Markov-model op de demodata."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from markov_chain.analyse import (
@@ -13,6 +14,7 @@ from markov_chain.analyse import (
     history_per_groep,
     indelingsgroep,
     lees_export,
+    sprongen,
 )
 from markov_chain.hierarchisch_model import (
     VARIANTEN,
@@ -126,3 +128,20 @@ def test_foutmarge_per_opleiding(demo):
     m = foutmarge_per_opleiding(demo, 2015, [2023, 2024], "stationair")
     assert set(m.opleiding) == set(demo[demo.studiejaar.isin([2023, 2024])].opleiding)
     assert (m["Foutmarge (studenten)"] >= 0).all() and (m["Foutmarge (%)"] >= 0).all()
+
+
+@pytest.mark.parametrize("variant", ["M4", "M5"])
+def test_afgekapte_trendkansen_worden_geteld(demo, variant):
+    ingrepen = fit_predict(demo, variant, TRAIN, TEST, "regressie", True)[3]
+    assert 0 < ingrepen["afgekapt"] < ingrepen["geschat"]
+    stationair = fit_predict(demo, variant, TRAIN, TEST, "stationair", True)[3]
+    assert stationair["geschat"] == stationair["afgekapt"] == 0
+
+
+def test_sprongen_boven_20_procent():
+    h = pd.DataFrame({"Studiejaar": [2023, 2024], "Totaal": [100, 100], "Instroom": [0, 0]})
+    p = pd.DataFrame({"Studiejaar": [2025, 2026], "Totaal": [119, 150], "Instroom": [5, 5]})
+    s = sprongen(h, p, ["Totaal", "Instroom"])
+    # 100 → 119 blijft onder de grens, 119 → 150 niet; vanaf 0 is geen percentage te geven.
+    assert s[["Studiejaar", "Stroom"]].values.tolist() == [[2026, "Totaal"]]
+    assert s["Verandering (%)"].round(1).tolist() == [26.1]

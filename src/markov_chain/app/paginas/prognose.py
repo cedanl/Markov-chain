@@ -3,7 +3,15 @@ import plotly.express as px
 import streamlit as st
 
 from markov_chain.analyse import LABELS, forecast_table, groepsnaam, groups
-from markov_chain.app.ui import calculate, download, groepsgrafiek, marges, notice, setup
+from markov_chain.app.ui import (
+    calculate,
+    download,
+    groepsgrafiek,
+    marges,
+    notice,
+    setup,
+    sprongcontrole,
+)
 
 df, years, train, test, model, horizon, variant = setup()
 st.title("Studentenprognose")
@@ -11,6 +19,7 @@ st.caption(LABELS[variant])
 targets = list(range(years[-1] + 1, years[-1] + horizon + 1))
 f, e, _, r = calculate(df, variant, years, targets, model)
 notice(r)
+sprongcontrole(df, years, f, e, variant)
 p = forecast_table(f, e)
 y = st.selectbox("Prognosejaar", targets)
 for c, k in zip(st.columns(4), ["Totaal", "Instroom", "Doorstroom", "Uitstroom"]):

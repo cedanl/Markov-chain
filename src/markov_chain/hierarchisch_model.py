@@ -104,7 +104,7 @@ def fit_predict(
     methode: str = "stationair",
     validation: bool = False,
     corona: float = 0,
-) -> tuple[pd.DataFrame, pd.DataFrame, dict, list[tuple]]:
+) -> tuple[pd.DataFrame, pd.DataFrame, dict, dict]:
     """Schat overgangskansen op de trainjaren en voorspel de doeljaren.
 
     Bij M5 rekent het model per opleiding apart en telt de uitkomsten op; een wissel van
@@ -123,7 +123,9 @@ def fit_predict(
 
     Returns:
         Voorspelde aantallen per status, voorspelde uitstroom per status, de
-        overgangsmatrix per doeljaar en de statussen die een behoudstatus kregen.
+        overgangsmatrix per doeljaar en de ingrepen: ``behoud`` (statussen die een
+        behoudstatus kregen), ``geschat`` (kansen geschat met een trend) en
+        ``afgekapt`` (daarvan buiten 0–1, teruggezet naar 0 of 1).
     """
     train, targets = sorted(train), sorted(targets)
     if variant != "M5":
@@ -143,7 +145,12 @@ def fit_predict(
     f = pd.concat([r[0] for _, r in delen], ignore_index=True)
     e = pd.concat([r[1] for _, r in delen], ignore_index=True)
     matrices = {y: {o: r[2][y] for o, r in delen} for y in targets}
-    return f, e, matrices, [s for _, r in delen for s in r[3]]
+    ingrepen = {
+        "behoud": [s for _, r in delen for s in r[3]["behoud"]],
+        "geschat": sum(r[3]["geschat"] for _, r in delen),
+        "afgekapt": sum(r[3]["afgekapt"] for _, r in delen),
+    }
+    return f, e, matrices, ingrepen
 
 
 def _controleer_jaren(train: list[int], targets: list[int]) -> None:
@@ -165,7 +172,7 @@ def _fit_predict(
     methode: str,
     validation: bool,
     corona: float,
-) -> tuple[pd.DataFrame, pd.DataFrame, dict[int, pd.DataFrame], list[tuple]]:
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[int, pd.DataFrame], dict]:
     """``fit_predict`` voor één indeling op alle rijen van ``df``."""
     _controleer_jaren(train, targets)
     d = prepare_hierarchy(df)
@@ -200,7 +207,6 @@ def _fit_predict(
         raise ValueError("Geen overgangsjaren met positief gewicht.")
     weighted = counts * w[:, None, None]
     pooled = weighted.sum(axis=0)
-    fallback = []
 
     def normalize(a):
         a = np.maximum(np.nan_to_num(a), 0)
@@ -213,7 +219,11 @@ def _fit_predict(
         return a / a.sum(axis=1, keepdims=True)
 
     base = normalize(pooled)
-    fallback = [s for i, s in enumerate(ss[:-1]) if not pooled[i].sum()]
+    ingrepen = {
+        "behoud": [s for i, s in enumerate(ss[:-1]) if not pooled[i].sum()],
+        "geschat": 0,
+        "afgekapt": 0,
+    }
     den = counts.sum(axis=2)
     probs = np.divide(
         counts, den[:, :, None], out=np.full_like(counts, np.nan), where=den[:, :, None] > 0
@@ -262,6 +272,8 @@ def _fit_predict(
                         )
                     except (ValueError, RuntimeError, ArithmeticError):
                         continue
+                ingrepen["geschat"] += 1
+                ingrepen["afgekapt"] += int(not 0 <= pred <= 1)
                 p[i, j] = np.clip(pred, 0, 1)
         p = np.clip(np.nan_to_num(p), 0, 1)
         p[:, new] = 0
@@ -307,7 +319,7 @@ def _fit_predict(
     for k, col in enumerate(VARIANTEN[variant]):
         e[col] = e.Status.map(lambda s: s[k])
     e["Status"] = e.Status.map(lambda s: " | ".join(s))
-    return pd.DataFrame(results), e, matrices, fallback
+    return pd.DataFrame(results), e, matrices, ingrepen
 
 
 def compare_actual(

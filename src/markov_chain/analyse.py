@@ -117,6 +117,39 @@ def forecast_table(
     )
 
 
+def sprongen(
+    h: pd.DataFrame, p: pd.DataFrame, stromen: list[str], grens: float = 20
+) -> pd.DataFrame:
+    """Prognosejaren waarin een stroom meer dan ``grens`` procent verandert.
+
+    Het eerste prognosejaar wordt vergeleken met het laatste bekende jaar, elk volgend
+    jaar met het jaar ervoor.
+
+    Args:
+        h: Werkelijke aantallen, uitvoer van ``history``.
+        p: Voorspelde aantallen, uitvoer van ``forecast_table`` zonder groep.
+        stromen: Te controleren kolommen, bijvoorbeeld Totaal en Instroom.
+        grens: Grootste toegestane verandering in procenten.
+
+    Returns:
+        Per sprong het studiejaar, de stroom, het aantal ervoor en erna en de
+        verandering in procenten.
+    """
+    reeks = pd.concat([h.iloc[[-1]], p]).set_index("Studiejaar")[stromen]
+    voor = reeks.shift().iloc[1:]
+    na = reeks.iloc[1:]
+    verandering = 100 * (na - voor) / voor.replace(0, np.nan)
+    t = pd.DataFrame(
+        {
+            "Vorig jaar": voor.stack(),
+            "Prognose": na.stack(),
+            "Verandering (%)": verandering.stack(),
+        }
+    )
+    t = t[t["Verandering (%)"].abs().gt(grens)]
+    return t.rename_axis(["Studiejaar", "Stroom"]).reset_index()
+
+
 def groups(variant: str) -> dict[str, list[str]]:
     """Rapportageniveaus die bij een statusindeling passen."""
     g = {"Instelling": []}

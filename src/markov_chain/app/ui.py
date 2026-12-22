@@ -17,9 +17,11 @@ from markov_chain.analyse import (
     forecast_table,
     foutmarge_per_opleiding,
     groepsnaam,
+    history,
     history_per_groep,
     indelingsgroep,
     lees_export,
+    sprongen,
 )
 from markov_chain.data_preparation import begindatum_betrouwbaar
 from markov_chain.hierarchisch_model import VARIANTEN, compare_actual, fit_predict, stromen_voor
@@ -286,10 +288,34 @@ def download(tables: dict[str, pd.DataFrame], name: str) -> None:
     st.download_button("Download Excel", b.getvalue(), name + ".xlsx")
 
 
-def notice(repairs: list) -> None:
-    """Waarschuw als statussen zonder data een behoudstatus kregen."""
-    if repairs:
+def notice(ingrepen: dict) -> None:
+    """Toon waar het model moest ingrijpen: behoudstatussen en afgekapte trendkansen."""
+    if ingrepen["behoud"]:
         st.warning(
-            f"{len(repairs)} model-statusrijen zonder bruikbare kansen kregen een "
+            f"{len(ingrepen['behoud'])} model-statusrijen zonder bruikbare kansen kregen een "
             "behoudstatus als fallback. Zie Modeluitleg."
         )
+    if ingrepen["afgekapt"]:
+        deel = 100 * ingrepen["afgekapt"] / ingrepen["geschat"]
+        st.warning(
+            f"Bij {ingrepen['afgekapt']} van de {ingrepen['geschat']} kansen die met een trend "
+            f"zijn geschat ({deel:.0f}%) kwam de trend onder 0% of boven 100% uit. Die kansen "
+            "zijn teruggezet naar 0% of 100%. Hoe vaker dit gebeurt, hoe minder betrouwbaar de "
+            "trend. Vergelijk de methoden op de pagina Modelvalidatie."
+        )
+
+
+def sprongcontrole(df, years, f, e, variant) -> None:
+    """Waarschuw bij een prognose die meer dan 20% afwijkt van het jaar ervoor."""
+    # Bij M5 tellen instroom en uitstroom wissels tussen opleidingen mee; de historie niet.
+    stromen = ["Totaal"] if variant == "M5" else STROMEN
+    s = sprongen(history(df, years), forecast_table(f, e), stromen)
+    if s.empty:
+        return
+    st.warning(
+        "De prognose verandert in een jaar meer dan 20%. Controleer of dat klopt: "
+        + "; ".join(
+            f"{r.Stroom} {r.Studiejaar}: {r['Verandering (%)']:+.0f}%" for _, r in s.iterrows()
+        )
+        + "."
+    )
