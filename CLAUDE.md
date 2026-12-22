@@ -12,7 +12,7 @@ Python 3.13, pandas, numpy, scikit-learn, statsmodels, Streamlit, Plotly.
 ## Project Structure
 ```
 ├── src/markov_chain/
-│   ├── cli.py                  ← command `markov-chain`: starts the app (Npuls theme via flags)
+│   ├── cli.py                  ← command `markov-chain`: starts the app with app/npuls.toml as theme
 │   ├── inlezen.py              ← read CSV/Excel/Numbers by content; DataError with Dutch message
 │   ├── data_preparation.py     ← column check, bronexport → one row per student per studiejaar (peildatum 1 oktober)
 │   ├── markov_preparation.py   ← trajectory and status per niveau (jaar_1, jaar_>N)
@@ -24,7 +24,9 @@ Python 3.13, pandas, numpy, scikit-learn, statsmodels, Streamlit, Plotly.
 │       ├── main.py             ← entrypoint: page config and st.navigation
 │       ├── ui.py               ← shared UI: data loading, sidebar, charts, downloads
 │       ├── paginas/            ← one file per page
-│       └── assets/             ← Npuls logo
+│       ├── npuls.toml          ← Npuls theme (colors, alerts, chart palette, font); ui.py reads PALET from it
+│       ├── static/             ← Plus Jakarta Sans (OFL), served offline via enableStaticServing
+│       └── assets/             ← Npuls logo, beeldmerk, illustration (npuls-assets 0.3.1)
 ├── data/01-raw/demo/           ← synthetic demo data (tracked)
 └── tests/
 ```
