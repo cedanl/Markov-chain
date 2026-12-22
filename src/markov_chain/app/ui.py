@@ -1,11 +1,11 @@
 """Gedeelde onderdelen van de app-pagina's: data laden, zijbalk, grafieken, downloads."""
 
+import tomllib
 from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -30,6 +30,9 @@ from markov_chain.inlezen import DataError
 from markov_chain.synthetisch import DEMO_PAD
 
 DATA = "data"  # gekozen databron: {"label", "sleutel", "bron"}
+# Npuls-huisstijl; cli.py laadt hetzelfde bestand als Streamlit-thema.
+THEMA = tomllib.loads((Path(__file__).parent / "npuls.toml").read_text())["theme"]
+PALET = THEMA["chartCategoricalColors"]
 
 
 FILTERS = ["uit_clusters", "uit_crebos"]
@@ -238,10 +241,9 @@ def groepsgrafiek(
     alle = sorted(groepsnaam(df, group).unique())
     # Maximaal zes historische studiejaren; alle prognosejaren behouden.
     h = h[h.Studiejaar.isin(sorted(years)[-6:])]
-    kleuren = px.colors.qualitative.Plotly
     fig = go.Figure()
     for naam, hg in h.sort_values("Studiejaar").groupby("Groep"):
-        kleur = kleuren[alle.index(naam) % len(kleuren)]
+        kleur = PALET[alle.index(naam) % len(PALET)]
         fig.add_scatter(
             x=hg.Studiejaar,
             y=hg[stroom],
@@ -277,7 +279,7 @@ def groepsgrafiek(
             )
     fig.update_layout(yaxis_title="Studenten", xaxis_title="Studiejaar")
     fig.update_xaxes(dtick=1)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
     st.caption(
         "Doorgetrokken lijn: werkelijk. Stippellijn: prognose."
         + (

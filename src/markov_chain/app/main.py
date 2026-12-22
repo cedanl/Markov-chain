@@ -9,8 +9,27 @@ from markov_chain.app.ui import DATA
 APP = Path(__file__).resolve().parent
 PAGINAS = APP / "paginas"
 
-st.set_page_config(page_title="Studentenprognose MBO", page_icon="🎓", layout="wide")
-st.logo(str(APP / "assets" / "npuls-logo.svg"))
+ASSETS = APP / "assets"
+
+st.set_page_config(
+    page_title="Studentenprognose MBO",
+    page_icon=str(ASSETS / "npuls-beeldmerk-zwart.png"),
+    layout="wide",
+)
+st.logo(
+    str(ASSETS / "npuls-logo.svg"),
+    size="large",
+    icon_image=str(ASSETS / "npuls-beeldmerk-zwart.png"),
+)
+# Paginatitels krijgen een oranje streep, zoals de label-pil in de Npuls-huisstijl.
+st.html(
+    """<style>
+    [data-testid="stHeading"] h1::after {
+        content: ""; display: block; width: 3rem; height: 0.4rem;
+        margin-top: 0.75rem; border-radius: 9999px; background: #DD784B;
+    }
+    </style>"""
+)
 start = st.Page(PAGINAS / "start.py", title="Data kiezen", url_path="data")
 if DATA not in st.session_state:
     # Zonder gekozen data is alleen het startscherm bereikbaar.

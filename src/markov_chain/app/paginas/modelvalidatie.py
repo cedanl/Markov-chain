@@ -4,7 +4,7 @@ import plotly.express as px
 import streamlit as st
 
 from markov_chain.analyse import groups, metrics
-from markov_chain.app.ui import download, setup, validation
+from markov_chain.app.ui import PALET, THEMA, download, setup, validation
 
 df, years, train, test, model, horizon, variant = setup()
 st.title("Modelvalidatie")
@@ -26,11 +26,15 @@ st.plotly_chart(
         x="Studiejaar",
         y="Waarde",
         color="Periode",
-        color_discrete_map={"Training": "#2563eb", "Test": "#ea580c", "Uitgesloten": "#9ca3af"},
+        color_discrete_map={
+            "Training": PALET[0],
+            "Test": PALET[1],
+            "Uitgesloten": THEMA["borderColor"],
+        },
     )
     .update_layout(yaxis_visible=False, height=220)
     .update_xaxes(dtick=1),
-    use_container_width=True,
+    width="stretch",
 )
 st.caption(
     "Uitgesloten jaren tellen niet mee voor de overgangsmatrices van de validatie. Vergelijk modellen bij voorkeur op dezelfde testperiode. De definitieve prognose gebruikt alle beschikbare jaren."
@@ -74,9 +78,9 @@ a["Fout %"] = 100 * a.Verschil / a.Werkelijk.replace(0, np.nan)
 fig = px.line(a, x="Studiejaar", y="Voorspeld", color="Model", markers=True)
 w = a.drop_duplicates("Studiejaar").sort_values("Studiejaar")
 fig.add_scatter(x=w.Studiejaar, y=w.Werkelijk, name="Werkelijk")
-st.plotly_chart(fig, use_container_width=True)
+st.plotly_chart(fig, width="stretch")
 st.plotly_chart(
-    px.bar(a, x="Studiejaar", y="Fout %", color="Model", barmode="group"), use_container_width=True
+    px.bar(a, x="Studiejaar", y="Fout %", color="Model", barmode="group"), width="stretch"
 )
 st.dataframe(a.round(2), hide_index=True)
 st.subheader("Detail per rapportagegroep")

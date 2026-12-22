@@ -14,8 +14,8 @@ notice(r)
 sprongcontrole(df, years, f, e, variant)
 p = forecast_table(f, e)
 for c, k in zip(st.columns(4), ["Totaal", "Instroom", "Doorstroom", "Uitstroom"]):
-    c.metric(f"{k} {years[-1]}", f"{h.iloc[-1][k]:,.0f}")
-st.metric(f"Prognose {years[-1] + 1}", f"{p.iloc[0].Totaal:,.0f}")
+    c.metric(f"{k} {years[-1]}", f"{h.iloc[-1][k]:,.0f}", border=True)
+st.columns(4)[0].metric(f"Prognose {years[-1] + 1}", f"{p.iloc[0].Totaal:,.0f}", border=True)
 marge = marges(df, train, test, model) if variant == "M5" else None
 groepsgrafiek(df, years, f, e, variant, "overzicht", marge)
 with st.expander("Definities en aannames"):

@@ -20,7 +20,7 @@ st.plotly_chart(
         y=["Totaal", "Instroom", "Doorstroom", "Uitstroom"],
         markers=True,
     ),
-    use_container_width=True,
+    width="stretch",
 )
 st.dataframe(h, hide_index=True)
 st.caption(
@@ -36,7 +36,7 @@ for k in ["niveau", "college"]:
             color=k,
             markers=True,
         ),
-        use_container_width=True,
+        width="stretch",
     )
 st.subheader("Studenten per opleiding")
 per_opleiding = (
@@ -50,7 +50,7 @@ per_opleiding = (
     )
     .sort_values(zichtbare_jaren[-1], ascending=False)
 )
-st.dataframe(per_opleiding.rename(columns=str), use_container_width=True)
+st.dataframe(per_opleiding.rename(columns=str), width="stretch")
 st.caption(
     "Opleidingsnaam uit de crebo-koppeltabel. Crebo's die daar niet in staan heten 'Onbekende opleiding'."
 )

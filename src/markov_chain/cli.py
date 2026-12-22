@@ -9,14 +9,7 @@ from pathlib import Path
 
 APP_FILE = Path(__file__).parent / "app" / "main.py"
 APP_PORT = 8501
-# Npuls-huisstijl.
-THEMA = {
-    "primaryColor": "#3D68EC",
-    "backgroundColor": "#FFFFFF",
-    "secondaryBackgroundColor": "#F9FAFB",
-    "textColor": "#000000",
-    "font": "sans serif",
-}
+THEMA = APP_FILE.parent / "npuls.toml"
 
 
 def main() -> int:
@@ -38,7 +31,9 @@ def main() -> int:
             "--server.headless=true",
             f"--server.port={APP_PORT}",
             "--browser.gatherUsageStats=false",
-            *[f"--theme.{k}={v}" for k, v in THEMA.items()],
+            f"--theme.base={THEMA}",
+            # Het lettertype staat in app/static; zo werkt de app ook zonder internet.
+            "--server.enableStaticServing=true",
         ]
     )
 

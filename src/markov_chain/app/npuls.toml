@@ -1,0 +1,50 @@
+# Npuls-huisstijl voor de app. Waarden uit de Npuls design tokens (npuls-assets 0.3.1).
+# cli.py laadt dit bestand als theme.base; ui.py leest het grafiekpalet hieruit.
+[theme]
+base = "light"
+primaryColor = "#3D68EC"          # npuls-blauw
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F7F8"  # grijs-50, voor invoervelden
+textColor = "#000000"
+linkColor = "#3D68EC"
+borderColor = "#DCDCE0"           # grijs-200
+dataframeBorderColor = "#DCDCE0"
+dataframeHeaderBackgroundColor = "#D6E2FD"  # licht-blauw
+showWidgetBorder = true
+baseRadius = "12px"
+buttonRadius = "full"
+font = "Plus Jakarta Sans, sans-serif"
+headingFont = "Plus Jakarta Sans, sans-serif"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+
+# Meldingen: fout oranje (geen rood), waarschuwing geel, succes groen, info blauw.
+redColor = "#DD784B"
+redBackgroundColor = "#FFE4D8"
+redTextColor = "#000000"
+orangeColor = "#DD784B"
+orangeBackgroundColor = "#FFE4D8"
+orangeTextColor = "#000000"
+yellowColor = "#F4D74B"
+yellowBackgroundColor = "#FCF5D4"
+yellowTextColor = "#000000"
+greenColor = "#00AF81"
+greenBackgroundColor = "#CCEEE6"
+greenTextColor = "#000000"
+blueColor = "#3D68EC"
+blueBackgroundColor = "#D6E2FD"
+blueTextColor = "#3D68EC"
+
+# Grafieken op wit: eerst de kleuren die op wit mogen (blauw, oranje, groen, zwart),
+# daarna geel en roze voor de vijfde en zesde reeks.
+chartCategoricalColors = ["#3D68EC", "#DD784B", "#00AF81", "#000000", "#F4D74B", "#F4D9DC"]
+
+[[theme.fontFaces]]
+family = "Plus Jakarta Sans"
+url = "app/static/PlusJakartaSans.woff2"
+weight = "200 800"
+style = "normal"
+
+[theme.sidebar]
+backgroundColor = "#D6E2FD"       # licht-blauw
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#000000"

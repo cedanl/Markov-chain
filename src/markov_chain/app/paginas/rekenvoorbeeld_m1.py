@@ -25,7 +25,7 @@ st.write(f"Training: {train[0]}–{train[-1]} | Testjaar: {y} | Methode: {MODELS
 st.header("1. Werkelijke beginpopulatie")
 st.write(f"Aantal studenten per M1-status op 1 oktober {train[-1]}.")
 st.dataframe(counts.rename("Beginpopulatie").to_frame())
-st.metric("Totaal beginpopulatie", f"{counts.sum():,.0f}")
+st.metric("Totaal beginpopulatie", f"{counts.sum():,.0f}", border=True)
 st.header("2. Coronacorrectie")
 pct = st.session_state.corona_pct
 cy = list(train[:-1])
@@ -78,7 +78,7 @@ for col, label, value in zip(
     ["Doorstroom", "Uitstroom", "Instroom", "Totaal actief"],
     [through, out, intake, through + intake],
 ):
-    col.metric(label, f"{value:,.2f}")
+    col.metric(label, f"{value:,.2f}", border=True)
 st.write(f"Studentenbalans: {counts.sum():.2f} − {out:.2f} + {intake:.2f} = {through + intake:.2f}")
 st.header("6. Validatie met werkelijke aantallen")
 actual = compare_actual(df, f, e, [y], [])

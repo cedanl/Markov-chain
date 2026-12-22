@@ -1,7 +1,7 @@
 [project]
 name = "markov-chain"
 version = "0.1.0"
-description = "Prognose van instroom, doorstroom en uitstroom van mbo-studenten met Markov-ketens"
+description = "Prognose van doorstroom, uitstroom en totaal aantal mbo-studenten met Markov-ketens"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
